@@ -54,3 +54,7 @@ To register a new selectable kit, add `"kind": "ui"` to its manifest and pass `-
 ## Verify changes
 
 Run `python -m unittest discover -s tests` from this checkout. GitHub Actions generates and builds all six UI/auth combinations, checks the signed-token policy for each provider and exercises PostgreSQL, Redis and Memcached together. To propose a new default, record the workload, comparative evidence, operational cost and condition for revisiting it. [Evaluation workflow](templates/app/.agents/skills/evaluate-tools/SKILL.md)
+
+## License
+
+The scaffold and its generated starter code use the [MIT License](LICENSE). Each generated app includes the copyright and permission notice. Third-party dependencies and external plugins carry their own licenses.

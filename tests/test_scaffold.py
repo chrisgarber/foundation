@@ -23,6 +23,7 @@ class ScaffoldTests(unittest.TestCase):
         result = self.run_cli("--auth", "workos", "--ui", "mui", "--plugin", ROOT / "examples/catalog-smoke")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.target / "tools/check_catalog.py").is_file())
+        self.assertEqual((self.target / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
         self.assertEqual(json.loads((self.target / "foundation.json").read_text()), json.loads(result.stdout))
         self.assertEqual((self.target / "api/provider.txt").read_text().strip(), "workos")
         web = self.target / "web"

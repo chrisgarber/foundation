@@ -84,6 +84,7 @@ def generate(args):
         project.mkdir()
         common = ROOT / "templates" / "app"
         copy_layer(common, project)
+        shutil.copyfile(ROOT / "LICENSE", project / "LICENSE")
         dependencies = {}
         for layer in (ui, ROOT / "templates" / "auth" / args.auth):
             copy_layer(layer / "files", project)
