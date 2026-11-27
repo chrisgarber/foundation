@@ -45,7 +45,10 @@ def plugin(path):
     files = path / "files"
     if not files.is_dir() or files.is_symlink() or os.path.isjunction(files):
         raise ValueError(f"Expected a files directory in {path}")
-    return name, files
+    kind = manifest.get("kind", "addon")
+    if kind not in {"addon", "ui"}:
+        raise ValueError(f"Unknown plugin kind in {path}")
+    return name, kind, files
 
 
 def generate(args):
@@ -61,11 +64,20 @@ def generate(args):
     ):
         raise ValueError("Choose a destination outside template and plugin sources.")
     layers = [plugin(path.resolve()) for path in args.plugin]
-    names = [name for name, _ in layers]
+    names = [name for name, _, _ in layers]
     if len(names) != len(set(names)):
         raise ValueError("Plugin names must be unique.")
-    if any(target.resolve().is_relative_to(path.resolve()) for _, path in layers):
+    if any(target.resolve().is_relative_to(path.parent) for _, _, path in layers):
         raise ValueError("Choose a destination outside plugin sources.")
+    themes = {name: ROOT / "templates" / "ui" / name for name in ("mantine", "mui")}
+    for name, kind, files in layers:
+        if kind == "ui":
+            if name in themes or name != args.ui:
+                raise ValueError(f"UI plugin {name} must have a unique name and be selected with --ui.")
+            themes[name] = files.parent
+    if args.ui not in themes:
+        raise ValueError(f"Unknown UI choice: {args.ui}. Supply its --plugin directory.")
+    ui = themes[args.ui]
     plan = dict(schemaVersion=1, project=target.name, ui=args.ui, auth=args.auth, plugins=names)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".foundation-") as staging:
         project = Path(staging) / "project"
@@ -73,8 +85,7 @@ def generate(args):
         common = ROOT / "templates" / "app"
         copy_layer(common, project)
         dependencies = {}
-        for category, choice in (("ui", args.ui), ("auth", args.auth)):
-            layer = ROOT / "templates" / category / choice
+        for layer in (ui, ROOT / "templates" / "auth" / args.auth):
             copy_layer(layer / "files", project)
             dependencies.update(json.loads((layer / "dependencies.json").read_text()))
         web = project / "web" / "package.json"
@@ -83,6 +94,8 @@ def generate(args):
         package["dependencies"].update(dependencies)
         web.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
         lock_path = ROOT / "templates" / "locks" / f"{args.ui}-{args.auth}.json"
+        if args.ui not in ("mantine", "mui"):
+            lock_path = ui / "locks" / f"{args.auth}.json"
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
         root_package = lock["packages"][""]
         for group in ("dependencies", "devDependencies"):
@@ -90,8 +103,9 @@ def generate(args):
                 raise ValueError(f"Dependency declarations differ from {lock_path.name}")
         lock["name"] = root_package["name"] = target.name
         (web.parent / "package-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
-        for name, path in layers:
-            copy_layer(path, project)
+        for _, kind, files in layers:
+            if kind == "addon":
+                copy_layer(files, project)
         with (project / "foundation.json").open("x", encoding="utf-8") as output:
             json.dump(plan, output, indent=2)
             output.write("\n")
@@ -111,7 +125,7 @@ def generate(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="New project directory")
-    parser.add_argument("--ui", choices=("mantine", "mui"), default="mantine")
+    parser.add_argument("--ui", default="mantine", help="mantine, mui, or a supplied UI plugin name")
     parser.add_argument("--auth", choices=("auth0", "supabase", "workos"), default="auth0")
     parser.add_argument("--plugin", type=Path, action="append", default=[],
                         help="Local extension directory (repeatable)")

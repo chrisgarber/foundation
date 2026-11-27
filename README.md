@@ -19,7 +19,7 @@ python scaffold.py ../customer-portal --ui mui --auth workos --plugin examples/c
 
 | Option | Values and behavior |
 | --- | --- |
-| --ui | mantine (default), mui |
+| --ui | mantine (default), mui, or the name of a supplied UI plugin |
 | --auth | auth0 (default), supabase, workos |
 | --plugin | Path to a local extension. Repeat for multiple extensions. |
 | --dry-run | Assemble and validate the requested output in temporary staging, then print the selections as JSON. |
@@ -48,6 +48,8 @@ Create a local directory with plugin.json and a files tree mirroring the desired
 ```
 
 The included extension contributes tools/check_catalog.py. After starting its generated API, run `python tools/check_catalog.py` from the project root. Extensions can also contribute a domain module, service, migration source or repository skill. Include setup steps for integrations requiring application wiring. Each plugin owns its added files. Duplicate names, file conflicts and unsupported entries stop generation before publication. Review third-party files, including workflows, before using a plugin. [Example plugin](examples/catalog-smoke)
+
+To register a new selectable kit, add `"kind": "ui"` to its manifest and pass `--plugin path/to/kit --ui kit-name`. Start from templates/ui/mui or templates/ui/mantine. Supply your adapter under files/web/src/ui.tsx and declare its npm packages in dependencies.json. For each supported auth provider, start from a generated app with that provider, replace its UI dependencies, run `npm install --package-lock-only --ignore-scripts`, and save the resulting lock as locks/auth0.json, locks/supabase.json or locks/workos.json in the plugin. The generator checks that the selected lock matches the combined manifest. Build each supported combination before distributing the kit.
 
 ## Verify changes
 

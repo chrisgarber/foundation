@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -33,6 +34,7 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(lock["name"], self.target.name)
 
     def test_dry_run_and_existing_destination(self):
+        self.assertEqual(self.run_cli("--ui", "missing").returncode, 2)
         result = self.run_cli("--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.target.exists())
@@ -41,6 +43,17 @@ class ScaffoldTests(unittest.TestCase):
         marker.write_text("owned by the caller")
         self.assertNotEqual(self.run_cli().returncode, 0)
         self.assertEqual(marker.read_text(), "owned by the caller")
+
+    def test_external_ui_choice_owns_its_adapter_and_dependency_lock(self):
+        kit = self.target.parent / "acme"
+        shutil.copytree(ROOT / "templates/ui/mui", kit)
+        (kit / "plugin.json").write_text('{"schemaVersion":1,"name":"acme","kind":"ui"}')
+        (kit / "locks").mkdir()
+        shutil.copyfile(ROOT / "templates/locks/mui-auth0.json", kit / "locks/auth0.json")
+        result = self.run_cli("--plugin", kit, "--ui", "acme")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.target / "web/src/ui.tsx").read_bytes(), (kit / "files/web/src/ui.tsx").read_bytes())
+        self.assertEqual(json.loads(result.stdout)["ui"], "acme")
 
     def test_plugin_collision_leaves_no_partial_output(self):
         extension = self.target.parent / "plugin"
