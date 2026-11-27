@@ -1,0 +1,54 @@
+# Foundation
+
+Generate a Rust and React web application with a versioned API, a working database-backed catalog and repository-local skills for coding agents. Start on a laptop with SQLite. Move the same repository queries to PostgreSQL when the app needs shared storage.
+
+## Create a project
+
+Clone this repository and run the CLI with Python 3.12 or newer. The destination's parent directory must already exist.
+
+```sh
+python scaffold.py ../my-app
+```
+
+The default is Axum, SeaORM, React, TypeScript, Mantine and an Auth0 adapter. The public catalog runs without credentials. From the generated directory, run `cargo run --locked -- migrate` and `cargo run --locked` in api. In a second terminal run `npm ci` and `npm run dev` in web. Open Vite's local URL. [Generated application runbook](templates/app/README.md)
+
+```sh
+python scaffold.py ../customer-portal --ui mui --auth workos --plugin examples/catalog-smoke --dry-run
+python scaffold.py ../customer-portal --ui mui --auth workos --plugin examples/catalog-smoke
+```
+
+| Option | Values and behavior |
+| --- | --- |
+| --ui | mantine (default), mui |
+| --auth | auth0 (default), supabase, workos |
+| --plugin | Path to a local extension. Repeat for multiple extensions. |
+| --dry-run | Assemble and validate the requested output in temporary staging, then print the selections as JSON. |
+
+The CLI refuses an existing destination. It installs no packages and runs no plugin hooks. Generated apps contain their source, lockfiles, CI workflow and foundation.json selection record. They run independently of the scaffold.
+
+## What ships
+
+| Area | Implementation in each app | Guidance for extensions |
+| --- | --- | --- |
+| Identity and release control | Provider SDK, signed access-token verification, server-side roles/permissions and a disabled-by-default report flag | [Provider setup and claim mapping](templates/app/docs/authentication.md) |
+| UI | Choice of two component libraries, light/dark semantic tokens, English/Spanish catalogs and locale switching | [Library tradeoffs and performance comparison method](templates/app/docs/choices.md) |
+| API and data | REST v1, generated OpenAPI, migrations, bounded cursor queries, SQLite and PostgreSQL | [REST, GraphQL, gRPC, document and analytical storage decisions](templates/app/docs/choices.md) |
+| Operations | Liveness/readiness, structured request timing, opt-in Redis coordination and Memcached response caching | [Cache adoption and scale triggers](templates/app/docs/choices.md) |
+| Agent workflows | Discoverable skills for protocols, domain modeling, feature flags, small refactors, SLOs, realtime and tool selection | [Agent skills](templates/app/.agents/skills) |
+| Product policies | Marketing integrations start disabled by absence | [Marketing, privacy and data retention](templates/app/docs/privacy.md) |
+
+GraphQL, gRPC, SSE, WebSockets, ClickHouse, Snowflake and Databricks have selection and implementation guidance. The running sample demonstrates REST over a relational database. The pattern backlog includes retry-safe writes, background jobs, tenant fairness, online migrations and recovery drills. [Live update contracts](templates/app/docs/realtime.md) · [Architecture choices](templates/app/docs/choices.md)
+
+## Author a plugin
+
+Create a local directory with plugin.json and a files tree mirroring the desired application paths. Example manifest
+
+```json
+{"schemaVersion": 1, "name": "catalog-smoke"}
+```
+
+The included extension contributes tools/check_catalog.py. After starting its generated API, run `python tools/check_catalog.py` from the project root. Extensions can also contribute a domain module, service, migration source or repository skill. Include setup steps for integrations requiring application wiring. Each plugin owns its added files. Duplicate names, file conflicts and unsupported entries stop generation before publication. Review third-party files, including workflows, before using a plugin. [Example plugin](examples/catalog-smoke)
+
+## Verify changes
+
+Run `python -m unittest discover -s tests` from this checkout. GitHub Actions generates and builds all six UI/auth combinations, checks the signed-token policy for each provider and exercises PostgreSQL, Redis and Memcached together. To propose a new default, record the workload, comparative evidence, operational cost and condition for revisiting it. [Evaluation workflow](templates/app/.agents/skills/evaluate-tools/SKILL.md)

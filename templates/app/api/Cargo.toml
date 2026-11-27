@@ -1,0 +1,31 @@
+[package]
+name = "foundation-api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = "0.8"
+dotenvy = "0.15"
+jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+sea-orm = { version = "1.1", features = ["runtime-tokio-rustls", "sqlx-postgres", "sqlx-sqlite", "macros"] }
+sea-orm-migration = { version = "1.1", default-features = false, features = ["runtime-tokio-rustls", "sqlx-postgres", "sqlx-sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json"] }
+utoipa = "5"
+redis = { version = "0.32", features = ["tokio-comp"], optional = true }
+memcache = { version = "0.19", default-features = false, optional = true }
+
+[features]
+shared-cache = ["dep:redis", "dep:memcache"]
+
+[dev-dependencies]
+base64 = "0.22"
+rsa = "0.9"
+tower = { version = "0.5", features = ["util"] }

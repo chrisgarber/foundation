@@ -1,0 +1,16 @@
+{
+  "projects": "Proyectos",
+  "loading": "Cargando proyectos…",
+  "empty": "Aún no hay proyectos públicos.",
+  "failed": "No se pudieron cargar los proyectos.",
+  "retry": "Reintentar",
+  "language": "English",
+  "login": "Iniciar sesión",
+  "logout": "Cerrar sesión",
+  "report": "Ver total de proyectos",
+  "count": "Total de proyectos: {{count}}",
+  "unavailable": "El informe no está disponible.",
+  "denied": "Necesitas el rol de lector de informes.",
+  "authFailed": "No se pudo iniciar sesión.",
+  "more": "Cargar más"
+}

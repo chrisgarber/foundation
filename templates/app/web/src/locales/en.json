@@ -1,0 +1,16 @@
+{
+  "projects": "Projects",
+  "loading": "Loading projects…",
+  "empty": "No public projects yet.",
+  "failed": "Projects could not be loaded.",
+  "retry": "Retry",
+  "language": "Español",
+  "login": "Sign in",
+  "logout": "Sign out",
+  "report": "View project count",
+  "count": "Total projects: {{count}}",
+  "unavailable": "The report is unavailable.",
+  "denied": "You need the report reader role.",
+  "authFailed": "Sign-in could not be completed.",
+  "more": "Load more"
+}

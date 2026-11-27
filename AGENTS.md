@@ -1,0 +1,3 @@
+This repository generates applications. Edit templates, generate a fresh project, and verify its actual entry points. Keep generator dependencies in the Python standard library. Built-in UI and identity selections should include only the selected packages and adapter. Update the matching frontend lockfiles when changing dependency declarations.
+
+User-project agent instructions and skills live in templates/app. Follow their domain-specific guidance when editing the starter. Run `python -m unittest discover -s tests` for generator changes. The verification workflow exercises every frontend combination, all three server identity configurations and PostgreSQL with shared caching.
