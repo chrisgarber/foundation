@@ -1,0 +1,53 @@
+{
+  "with-skills": {
+    "default page shape and size": true,
+    "legacy second page": true,
+    "minimum limit": true,
+    "maximum limit": true,
+    "exact duplicates in ID order": true,
+    "literal underscore": true,
+    "filter limit and exclusive cursor together": true,
+    "absent name": true,
+    "reject limit=0": true,
+    "reject limit=51": true,
+    "reject limit=abc": true,
+    "optional inputs in live OpenAPI": true,
+    "legacy warm cache still served": true,
+    "warm first page respects name": true,
+    "warm first page respects limit": true
+  },
+  "without-skills": {
+    "default page shape and size": true,
+    "legacy second page": true,
+    "minimum limit": true,
+    "maximum limit": true,
+    "exact duplicates in ID order": true,
+    "literal underscore": true,
+    "filter limit and exclusive cursor together": true,
+    "absent name": true,
+    "reject limit=0": true,
+    "reject limit=51": true,
+    "reject limit=abc": true,
+    "optional inputs in live OpenAPI": true,
+    "legacy warm cache still served": true,
+    "warm first page respects name": true,
+    "warm first page respects limit": true
+  },
+  "unmodified": {
+    "default page shape and size": true,
+    "legacy second page": true,
+    "minimum limit": false,
+    "maximum limit": true,
+    "exact duplicates in ID order": false,
+    "literal underscore": false,
+    "filter limit and exclusive cursor together": false,
+    "absent name": false,
+    "reject limit=0": false,
+    "reject limit=51": false,
+    "reject limit=abc": false,
+    "optional inputs in live OpenAPI": false,
+    "legacy warm cache still served": true,
+    "warm first page respects name": false,
+    "warm first page respects limit": false
+  }
+}

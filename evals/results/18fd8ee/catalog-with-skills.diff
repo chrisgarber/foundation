@@ -1,0 +1,143 @@
+--- a/api/src/cache.rs
++++ b/api/src/cache.rs
+@@ -85,7 +85,7 @@
+                 return Ok(rows);
+             }
+         }
+-        let rows = data::projects(db, 0).await?;
++        let rows = data::projects(db, 0, None, data::MAX_PAGE_SIZE).await?;
+         if writer {
+             if let Ok(payload) = serde_json::to_string(&rows) {
+                 self.with_memcached(move |client, key| client.set(&key, payload.as_str(), 30).ok())
+--- a/api/src/data.rs
++++ b/api/src/data.rs
+@@ -21,11 +21,21 @@
+     pub name: String,
+ }
+ 
+-pub async fn projects(db: &DatabaseConnection, after: i32) -> Result<Vec<Project>, DbErr> {
+-    let rows = Entity::find()
+-        .filter(Column::Id.gt(after))
++pub const MAX_PAGE_SIZE: u32 = 50;
++
++pub async fn projects(
++    db: &DatabaseConnection,
++    after: i32,
++    name: Option<&str>,
++    limit: u32,
++) -> Result<Vec<Project>, DbErr> {
++    let mut query = Entity::find().filter(Column::Id.gt(after));
++    if let Some(name) = name {
++        query = query.filter(Column::Name.eq(name));
++    }
++    let rows = query
+         .order_by_asc(Column::Id)
+-        .limit(50)
++        .limit(u64::from(limit))
+         .all(db)
+         .await?;
+     Ok(rows
+--- a/api/src/main.rs
++++ b/api/src/main.rs
+@@ -31,30 +31,39 @@
+ }
+ 
+ #[derive(Default, Deserialize, utoipa::IntoParams)]
++#[into_params(parameter_in = Query)]
+ struct Page {
+-    /// Exclusive project ID cursor. Each page contains at most 50 projects.
++    /// Exclusive project ID cursor.
++    #[param(minimum = 0)]
+     after: Option<i32>,
++    /// Exact, case-sensitive project name.
++    name: Option<String>,
++    /// Maximum number of projects to return. Defaults to 50.
++    #[param(minimum = 1, maximum = 50, default = 50)]
++    limit: Option<u32>,
+ }
+ 
+ #[utoipa::path(get, path = "/api/v1/projects", params(Page), responses(
+     (status = 200, description = "Public projects ordered by ID", body = [Project]),
+-    (status = 400, description = "Invalid cursor"), (status = 503, description = "Database unavailable")
++    (status = 400, description = "Invalid cursor or limit (for example, limit=0)"),
++    (status = 503, description = "Database unavailable")
+ ))]
+ async fn list_projects(
+     State(app): State<Arc<App>>,
+     Query(page): Query<Page>,
+ ) -> Result<Json<Vec<Project>>, StatusCode> {
+     let after = page.after.unwrap_or(0);
+-    if after < 0 {
++    let limit = page.limit.unwrap_or(data::MAX_PAGE_SIZE);
++    if after < 0 || !(1..=data::MAX_PAGE_SIZE).contains(&limit) {
+         return Err(StatusCode::BAD_REQUEST);
+     }
+     #[cfg(feature = "shared-cache")]
+     if let Some(cache) = &app.cache {
+-        if after == 0 {
++        if after == 0 && page.name.is_none() && limit == data::MAX_PAGE_SIZE {
+             return cache.first_page(&app.db).await.map(Json).map_err(db_error);
+         }
+     }
+-    data::projects(&app.db, after)
++    data::projects(&app.db, after, page.name.as_deref(), limit)
+         .await
+         .map(Json)
+         .map_err(db_error)
+@@ -221,14 +230,38 @@
+         let db = Database::connect("sqlite::memory:").await.unwrap();
+         Migrator::up(&db, None).await.unwrap();
+         Migrator::up(&db, None).await.unwrap();
++        db.execute_unprepared("INSERT INTO projects (name) VALUES ('Atlas'), ('atlas'), ('Atlas')")
++            .await
++            .unwrap();
+         for (path, code, json) in [
+             (
+                 "/api/v1/projects",
+                 200,
+-                Some(r#"[{"id":1,"name":"Foundation"}]"#),
+-            ),
+-            ("/api/v1/projects?after=1", 200, Some("[]")),
++                Some(
++                    r#"[{"id":1,"name":"Foundation"},{"id":2,"name":"Atlas"},{"id":3,"name":"atlas"},{"id":4,"name":"Atlas"}]"#,
++                ),
++            ),
++            ("/api/v1/projects?after=4", 200, Some("[]")),
++            (
++                "/api/v1/projects?name=Atlas&limit=50",
++                200,
++                Some(r#"[{"id":2,"name":"Atlas"},{"id":4,"name":"Atlas"}]"#),
++            ),
++            (
++                "/api/v1/projects?name=Atlas&limit=1",
++                200,
++                Some(r#"[{"id":2,"name":"Atlas"}]"#),
++            ),
++            (
++                "/api/v1/projects?after=2&name=Atlas&limit=1",
++                200,
++                Some(r#"[{"id":4,"name":"Atlas"}]"#),
++            ),
++            ("/api/v1/projects?name=Atl", 200, Some("[]")),
+             ("/api/v1/projects?after=-1", 400, None),
++            ("/api/v1/projects?limit=0", 400, None),
++            ("/api/v1/projects?limit=51", 400, None),
++            ("/api/v1/projects?limit=lots", 400, None),
+             ("/api/v1/reports/summary", 404, None),
+             ("/health/ready", 204, None),
+         ] {
+@@ -243,11 +276,12 @@
+                 .oneshot(Request::get(path).body(Body::empty()).unwrap())
+                 .await
+                 .unwrap();
+-            assert_eq!(response.status().as_u16(), code);
++            assert_eq!(response.status().as_u16(), code, "{path}");
+             if let Some(expected) = json {
+                 assert_eq!(
+                     to_bytes(response.into_body(), 4096).await.unwrap().as_ref(),
+-                    expected.as_bytes()
++                    expected.as_bytes(),
++                    "{path}"
+                 );
+             }
+         }
