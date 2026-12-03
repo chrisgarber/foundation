@@ -48,6 +48,15 @@ Start with the user story and the generated AGENTS.md. Each skill has a short en
 
 Before review or launch, use review-change for a panel focused on the changed risks. Its coordinator assigns security, domain/code, test, and PR-claim reviewers independent evidence to check, then resolves duplicate or conflicting findings. See the [skill directory](templates/app/.agents/skills) and [example-app evaluations](evals).
 
+| When working on… | Start with the matching skill |
+| --- | --- |
+| A screen, input flow, or reusable view | [Design a frontend](templates/app/.agents/skills/design-frontend/SKILL.md), [Develop in React](templates/app/.agents/skills/develop-react/SKILL.md), [Test in Storybook](templates/app/.agents/skills/test-storybook/SKILL.md) |
+| User-facing language and failures | [Localize the UI](templates/app/.agents/skills/localize-ui/SKILL.md), [Handle API errors](templates/app/.agents/skills/handle-api-errors/SKILL.md) |
+| A domain or dependency decision | [Model the domain in code](templates/app/.agents/skills/model-domain/SKILL.md), [Evaluate tools](templates/app/.agents/skills/evaluate-tools/SKILL.md) |
+| An API or live-update contract | [REST](templates/app/.agents/skills/design-rest/SKILL.md), [GraphQL](templates/app/.agents/skills/design-graphql/SKILL.md), [gRPC](templates/app/.agents/skills/design-grpc/SKILL.md), [SSE and WebSockets](templates/app/.agents/skills/design-realtime/SKILL.md) |
+| A change heading to production | [Split a refactor](templates/app/.agents/skills/split-refactor/SKILL.md), [Ship behind a flag](templates/app/.agents/skills/ship-feature-flag/SKILL.md), [Coordinate a review](templates/app/.agents/skills/review-change/SKILL.md), [Operate delivery](templates/app/.agents/skills/operate-delivery/SKILL.md) |
+| Reliability or capacity | [Set and use SLOs](templates/app/.agents/skills/operate-slos/SKILL.md), [Debug a service](templates/app/.agents/skills/debug-service/SKILL.md), [Exercise failure and recovery](templates/app/.agents/skills/exercise-reliability/SKILL.md), [Measure performance](templates/app/.agents/skills/measure-performance/SKILL.md) |
+
 ## Author a plugin
 
 Create a local directory with plugin.json and a files tree mirroring the desired application paths. Example manifest

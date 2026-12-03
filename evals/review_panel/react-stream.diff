@@ -1,0 +1,671 @@
+diff --git a/web/src/auth.tsx b/web/src/auth.tsx
+--- a/web/src/auth.tsx
++++ b/web/src/auth.tsx
+@@ -1,9 +1,20 @@
+-import type { PropsWithChildren } from "react";
++import { useCallback, type PropsWithChildren } from "react";
+ import { Auth0Provider, useAuth0 } from "@auth0/auth0-react";
+ import { SessionContext } from "./session";
+ 
+ function Bridge({ children }: PropsWithChildren) {
+   const sdk = useAuth0();
++  const { getAccessTokenSilently } = sdk;
++  const token = useCallback(
++    async (refresh = false) => {
++      const value = await getAccessTokenSilently({
++        cacheMode: refresh ? "off" : "on",
++      });
++      if (!value) throw new Error("Session unavailable");
++      return value;
++    },
++    [getAccessTokenSilently],
++  );
+   return (
+     <SessionContext.Provider
+       value={
+@@ -14,11 +25,7 @@
+               login: () => sdk.loginWithRedirect(),
+               logout: () =>
+                 sdk.logout({ logoutParams: { returnTo: location.origin } }),
+-              token: async () => {
+-                const token = await sdk.getAccessTokenSilently();
+-                if (!token) throw new Error("Session unavailable");
+-                return token;
+-              },
++              token,
+             }
+       }
+     >
+diff --git a/web/src/session.tsx b/web/src/session.tsx
+--- a/web/src/session.tsx
++++ b/web/src/session.tsx
+@@ -4,7 +4,7 @@
+   subject: string | null;
+   login(): Promise<unknown>;
+   logout(): Promise<unknown> | void;
+-  token(): Promise<string>;
++  token(refresh?: boolean): Promise<string>;
+ }
+ 
+ // undefined: provider unconfigured; null: provider is initializing.
+diff --git a/web/src/jobs/eventStream.ts b/web/src/jobs/eventStream.ts
+new file mode 100644
+--- /dev/null
++++ b/web/src/jobs/eventStream.ts
+@@ -0,0 +1,89 @@
++export class ProtocolError extends Error {}
++
++export interface Frame {
++  event: string;
++  id: string;
++  data: string;
++}
++
++function bounded(value: string) {
++  if (value.length > 65536) throw new ProtocolError();
++  return value;
++}
++
++class Parser {
++  private line = "";
++  private previousCR = false;
++  private id = "";
++  private event = "";
++  private data = "";
++  constructor(private readonly retryHint: (ms: number) => void) {}
++
++  private field(line: string) {
++    const colon = line.indexOf(":");
++    const field = colon < 0 ? line : line.slice(0, colon);
++    const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
++    if (field === "event") this.event = value;
++    if (field === "data") this.data = bounded(this.data + value + "\n");
++    if (field === "id" && !value.includes("\0")) this.id = value;
++    if (field === "retry" && /^\d+$/.test(value))
++      this.retryHint(Math.min(30000, Number(value)));
++  }
++
++  private endLine(): Frame | undefined {
++    if (this.line) {
++      this.field(this.line);
++      this.line = "";
++      return;
++    }
++    const frame = this.data
++      ? {
++          event: this.event || "message",
++          id: this.id,
++          data: this.data.slice(0, -1),
++        }
++      : undefined;
++    this.event = "";
++    this.data = "";
++    return frame;
++  }
++
++  *push(text: string) {
++    for (const char of text) {
++      const skippedLF = this.previousCR && char === "\n";
++      this.previousCR = char === "\r";
++      if (skippedLF) continue;
++      if (!this.previousCR && char !== "\n") {
++        this.line = bounded(this.line + char);
++        continue;
++      }
++      const frame = this.endLine();
++      if (frame) yield frame;
++    }
++  }
++}
++
++export async function* frames(
++  body: ReadableStream<Uint8Array>,
++  signal: AbortSignal,
++  retryHint: (milliseconds: number) => void,
++): AsyncGenerator<Frame> {
++  const reader = body.getReader();
++  const cancel = () => {
++    void reader.cancel().catch(() => {});
++  };
++  signal.addEventListener("abort", cancel, { once: true });
++  const decoder = new TextDecoder();
++  const parser = new Parser(retryHint);
++  try {
++    while (!signal.aborted) {
++      const chunk = await reader.read();
++      if (signal.aborted || chunk.done) return;
++      yield* parser.push(decoder.decode(chunk.value, { stream: true }));
++    }
++  } finally {
++    signal.removeEventListener("abort", cancel);
++    await reader.cancel().catch(() => {});
++    reader.releaseLock();
++  }
++}
+diff --git a/web/src/jobs/progress.ts b/web/src/jobs/progress.ts
+new file mode 100644
+--- /dev/null
++++ b/web/src/jobs/progress.ts
+@@ -0,0 +1,199 @@
++import { frames, ProtocolError } from "./eventStream";
++
++export interface Progress {
++  watermark: number;
++  completed: number;
++  total: number;
++  label?: string;
++}
++
++export interface Monitor {
++  status:
++    | "connecting"
++    | "live"
++    | "reconnecting"
++    | "denied"
++    | "signin"
++    | "ended"
++    | "invalid";
++  progress: Progress | null;
++}
++
++const integer = (value: unknown): value is number =>
++  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
++
++function progress(value: unknown, watermark?: number): Progress {
++  if (!value || typeof value !== "object") throw new ProtocolError();
++  const fields = value as Record<string, unknown>;
++  const version = watermark ?? fields.watermark;
++  if (
++    !integer(version) ||
++    !integer(fields.completed) ||
++    !integer(fields.total) ||
++    fields.completed > fields.total ||
++    (fields.label !== undefined && typeof fields.label !== "string")
++  )
++    throw new ProtocolError();
++  return {
++    watermark: version,
++    completed: fields.completed,
++    total: fields.total,
++    label: fields.label,
++  };
++}
++
++function wait(ms: number, signal: AbortSignal) {
++  return new Promise<void>((resolve) => {
++    if (signal.aborted) return resolve();
++    const timer = setTimeout(done, ms);
++    function done() {
++      clearTimeout(timer);
++      signal.removeEventListener("abort", done);
++      resolve();
++    }
++    signal.addEventListener("abort", done, { once: true });
++  });
++}
++
++interface Options {
++  job: string;
++  token: (refresh?: boolean) => Promise<string>;
++  signal: AbortSignal;
++  update: (state: Monitor) => void;
++  delay?: typeof wait;
++}
++
++class Stop extends Error {
++  constructor(readonly status: Monitor["status"]) {
++    super(status);
++  }
++}
++
++function checkStatus(status: number) {
++  if (status === 200) return;
++  if (status === 401) throw new Stop("signin");
++  if (status === 403) throw new Stop("denied");
++  if (status === 204) throw new Stop("ended");
++  if (status === 408 || status === 429 || status >= 500)
++    throw new Error("retry");
++  throw new ProtocolError();
++}
++
++async function authorizedRequest(options: Options, current: Progress | null) {
++  const { job, token, signal } = options;
++  const accept = current ? "text/event-stream" : "application/json";
++  const url =
++    "/api/v1/jobs/" + encodeURIComponent(job) + (current ? "/events" : "");
++  async function fetchWithToken(refresh: boolean) {
++    const credential = await token(refresh).catch(() => {
++      throw new Stop("signin");
++    });
++    signal.throwIfAborted();
++    const headers = new Headers({
++      Authorization: "Bearer " + credential,
++      Accept: accept,
++    });
++    if (current) headers.set("Last-Event-ID", String(current.watermark));
++    return fetch(url, {
++      headers,
++      signal,
++      cache: "no-store",
++      mode: "same-origin",
++      redirect: "error",
++    });
++  }
++  let response = await fetchWithToken(false);
++  if (response.status === 401 && !signal.aborted) {
++    await response.body?.cancel();
++    response = await fetchWithToken(true);
++  }
++  try {
++    signal.throwIfAborted();
++    checkStatus(response.status);
++    if (
++      response.headers
++        .get("Content-Type")
++        ?.split(";")[0]
++        .trim()
++        .toLowerCase() !== accept
++    )
++      throw new ProtocolError();
++    return response;
++  } catch (error) {
++    await response.body?.cancel();
++    throw error;
++  }
++}
++
++export async function subscribeProgress(options: Options) {
++  const { signal, update, delay = wait } = options;
++  let current: Progress | null = null;
++  let failures = 0;
++  let retry = 500;
++  function publish(status: Monitor["status"]) {
++    if (!signal.aborted) update({ status, progress: current });
++  }
++  function reset() {
++    current = null;
++    publish("reconnecting");
++  }
++  function apply(frame: { event: string; data: string; id: string }) {
++    if (frame.event === "reset") return reset();
++    if (frame.event !== "progress" || !current) return;
++    if (!/^(0|[1-9]\d*)$/.test(frame.id)) throw new ProtocolError();
++    const next = progress(JSON.parse(frame.data), Number(frame.id));
++    if (next.watermark <= current.watermark) return;
++    if (next.watermark !== current.watermark + 1) return reset();
++    current = next;
++    failures = 0;
++    publish("live");
++  }
++  async function readStream(body: ReadableStream<Uint8Array> | null) {
++    if (!body) throw new ProtocolError();
++    publish("live");
++    for await (const frame of frames(body, signal, (ms) => {
++      retry = Math.max(250, ms);
++    })) {
++      if (signal.aborted) return;
++      apply(frame);
++      if (!current) break;
++    }
++  }
++  async function step() {
++    const response = await authorizedRequest(options, current);
++    if (current) {
++      await readStream(response.body);
++      return current === null ? "resync" : "retry";
++    }
++    const value: unknown = await response.json();
++    signal.throwIfAborted();
++    current = progress(value);
++    publish("connecting");
++    return "subscribe";
++  }
++  function terminal(error: unknown) {
++    if (signal.aborted) return true;
++    const status = error instanceof Stop ? error.status : "invalid";
++    if (!(
++      error instanceof Stop ||
++      error instanceof ProtocolError ||
++      error instanceof SyntaxError
++    ))
++      return false;
++    if (status !== "ended") current = null;
++    publish(status);
++    return true;
++  }
++  publish("connecting");
++  while (!signal.aborted) {
++    try {
++      if ((await step()) !== "retry") continue;
++    } catch (error) {
++      if (terminal(error)) return;
++    }
++    if (signal.aborted) return;
++    publish("reconnecting");
++    const ceiling = Math.min(30000, retry * 2 ** Math.min(failures++, 8));
++    await delay(Math.round(ceiling * (0.8 + Math.random() * 0.2)), signal);
++  }
++}
+diff --git a/web/src/jobs/useJobProgress.ts b/web/src/jobs/useJobProgress.ts
+new file mode 100644
+--- /dev/null
++++ b/web/src/jobs/useJobProgress.ts
+@@ -0,0 +1,34 @@
++import { useEffect, useMemo, useState } from "react";
++import { useSession } from "../session";
++import { subscribeProgress, type Monitor } from "./progress";
++
++// Each render exposes only data obtained under the current resource and identity.
++export function useJobProgress(
++  job: string,
++  tenant: string | null = null,
++): Monitor {
++  const session = useSession();
++  const subject = session?.subject;
++  const token = session?.token;
++  const scope = useMemo(
++    () => ({ job, subject, tenant, token }),
++    [job, subject, tenant, token],
++  );
++  const [view, setView] = useState<{
++    scope: typeof scope;
++    state: Monitor;
++  } | null>(null);
++  useEffect(() => {
++    if (!scope.subject || !scope.token || !scope.job) return;
++    const controller = new AbortController();
++    void subscribeProgress({
++      job: scope.job,
++      token: scope.token,
++      signal: controller.signal,
++      update: (state) => setView({ scope, state }),
++    });
++    return () => controller.abort();
++  }, [scope]);
++  if (view?.scope === scope) return view.state;
++  return { status: subject ? "connecting" : "signin", progress: null };
++}
+diff --git a/web/src/test/jobProgress.test.tsx b/web/src/test/jobProgress.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/web/src/test/jobProgress.test.tsx
+@@ -0,0 +1,279 @@
++import { StrictMode } from "react";
++import { act, render, screen, waitFor } from "@testing-library/react";
++import { expect, test, vi } from "vitest";
++import { subscribeProgress, type Monitor } from "../jobs/progress";
++import { useJobProgress } from "../jobs/useJobProgress";
++import { SessionContext, type Session } from "../session";
++
++const result = (watermark: number) => ({
++  watermark,
++  completed: watermark,
++  total: 100,
++});
++const snapshot = (n: number) => Response.json(result(n));
++const end = () => new Response(null, { status: 204 });
++const response = (body: ReadableStream<Uint8Array>) =>
++  new Response(body, {
++    headers: { "Content-Type": "text/event-stream; charset=UTF-8" },
++  });
++const event = (n: number) =>
++  "id: " + n + "\nevent: progress\ndata: " + JSON.stringify(result(n)) + "\n\n";
++const bytes = (s: string) => new TextEncoder().encode(s);
++function feed(text: string, fragmented = false, drop = false) {
++  const encoded = bytes(text);
++  let position = 0;
++  return response(
++    new ReadableStream<Uint8Array>({
++      pull(controller) {
++        if (position === encoded.length) {
++          if (drop) controller.error(new TypeError("Network lost"));
++          else controller.close();
++          return;
++        }
++        const next = fragmented ? position + 1 : encoded.length;
++        controller.enqueue(encoded.slice(position, next));
++        position = next;
++      },
++    }),
++  );
++}
++async function simulate(...responses: Response[]) {
++  const calls: { url: RequestInfo | URL; init?: RequestInit }[] = [];
++  const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
++    calls.push({ url, init });
++    const next = responses.shift();
++    if (!next) throw Error("unexpected fetch");
++    return next;
++  });
++  vi.stubGlobal("fetch", fetcher);
++  const states: Monitor[] = [];
++  const delay = vi.fn(async () => {
++    if (calls.length > 20) throw Error("unbounded retry");
++  });
++  const token = vi.fn(async (refresh?: boolean) =>
++    refresh ? "fresh" : "regular",
++  );
++  await subscribeProgress({
++    job: "job/one",
++    signal: new AbortController().signal,
++    update: (state) => states.push(state),
++    delay,
++    token,
++  });
++  return {
++    states,
++    delay,
++    token,
++    calls,
++    cursors: calls.map((call) =>
++      new Headers(call.init?.headers).get("Last-Event-ID"),
++    ),
++  };
++}
++
++test("fragmented UTF-8, CRLF, multiline data, network cut and duplicates resume after the last applied event", async () => {
++  const text =
++    ':heartbeat\r\nretry: 1000\r\nid: 2\revent: progress\r\ndata: {"completed":2,\r\ndata: "total":100,"label":"café 🌱"}\r\n\r\n';
++  const { states, calls, cursors, delay, token } = await simulate(
++    snapshot(1),
++    feed(text + event(3).slice(0, -4), true, true),
++    feed(event(2) + event(3) + event(3)),
++    end(),
++  );
++  expect(cursors).toEqual([null, "1", "2", "3"]);
++  expect(
++    states
++      .filter((state) => state.status === "reconnecting")
++      .map((state) => state.progress?.watermark),
++  ).toEqual([2, 3]);
++  expect(
++    states
++      .map((s) => s.progress?.watermark)
++      .filter((n, i, a) => n !== a[i - 1]),
++  ).toEqual([1, 2, 3]);
++  expect(states.find((s) => s.progress?.watermark === 2)?.progress?.label).toBe(
++    "café 🌱",
++  );
++  expect(states.at(-1)).toEqual({ status: "ended", progress: result(3) });
++  expect(delay).toHaveBeenCalledTimes(2);
++  expect(token).toHaveBeenCalledTimes(4);
++  for (const [index, { url, init }] of calls.entries()) {
++    expect(url).toBe("/api/v1/jobs/job%2Fone" + (index ? "/events" : ""));
++    expect(new Headers(init?.headers).get("Authorization")).toBe(
++      "Bearer regular",
++    );
++    expect(new Headers(init?.headers).get("Accept")).toBe(
++      index ? "text/event-stream" : "application/json",
++    );
++  }
++});
++
++test.each([
++  ["expired cursor", "event: reset\ndata: {}\n\n"],
++  ["missing version", event(6)],
++])(
++  "%s reloads an authorized snapshot and resumes at its watermark",
++  async (_, trigger) => {
++    const { states, cursors } = await simulate(
++      snapshot(1),
++      feed(trigger + event(8)),
++      snapshot(9),
++      feed(event(10)),
++      end(),
++    );
++    expect(cursors).toEqual([null, "1", null, "9", "10"]);
++    expect(
++      states.some(
++        (s) => s.progress?.watermark === 6 || s.progress?.watermark === 8,
++      ),
++    ).toBe(false);
++    expect(states.at(-1)?.progress?.watermark).toBe(10);
++  },
++);
++
++test.each([
++  [401, "signin"],
++  [403, "denied"],
++] as const)(
++  "HTTP %i clears private progress and stops",
++  async (status, expected) => {
++    const denial = () => new Response(null, { status });
++    const { states, token, delay, calls } = await simulate(
++      snapshot(1),
++      denial(),
++      ...(status === 401 ? [denial()] : []),
++    );
++    expect(states.at(-1)).toEqual({ status: expected, progress: null });
++    expect(token.mock.calls.map(([refresh]) => refresh)).toEqual(
++      status === 401 ? [false, false, true] : [false, false],
++    );
++    expect(new Headers(calls.at(-1)?.init?.headers).get("Authorization")).toBe(
++      status === 401 ? "Bearer fresh" : "Bearer regular",
++    );
++    expect(delay).not.toHaveBeenCalled();
++  },
++);
++
++test("wrong media type and malformed payload stop without advancing", async () => {
++  for (const bad of [
++    new Response("html"),
++    feed("event: progress\nid: 2\ndata: {}\n\n"),
++    feed("event: progress\nid: 2\ndata: [\n\n"),
++  ]) {
++    const { states, delay } = await simulate(snapshot(1), bad);
++    expect(states.at(-1)).toEqual({ status: "invalid", progress: null });
++    expect(delay).not.toHaveBeenCalled();
++  }
++});
++
++function Display({ job }: { job: string }) {
++  const view = useJobProgress(job);
++  return (
++    <output>
++      {view.status} {view.progress?.watermark}
++    </output>
++  );
++}
++function account(subject: string | null, token: Session["token"]): Session {
++  return { subject, token, login: async () => {}, logout: () => {} };
++}
++function wrapper(session: Session, job = "first") {
++  return (
++    <StrictMode>
++      <SessionContext.Provider value={session}>
++        <Display job={job} />
++      </SessionContext.Provider>
++    </StrictMode>
++  );
++}
++function deferred<T>() {
++  let resolve!: (value: T) => void;
++  const promise = new Promise<T>((done) => {
++    resolve = done;
++  });
++  return { promise, resolve };
++}
++test("Strict Mode, account and resource changes, sign-out and unmount cancel prior work and ignore late responses", async () => {
++  const pendingSnapshot = deferred<Response>();
++  const pendingToken = deferred<string>();
++  const canceled = vi.fn();
++  const fetcher = vi
++    .fn<typeof fetch>()
++    .mockResolvedValueOnce(snapshot(1))
++    .mockResolvedValueOnce(response(new ReadableStream({ cancel: canceled })))
++    .mockReturnValueOnce(pendingSnapshot.promise)
++    .mockResolvedValueOnce(snapshot(10))
++    .mockResolvedValueOnce(end());
++  vi.stubGlobal("fetch", fetcher);
++  const one = account("one", async () => "one");
++  const two = account("two", async () => "two");
++  const late = account("three", () => pendingToken.promise);
++  const view = render(wrapper(one));
++  await screen.findByText("live 1");
++  expect(fetcher).toHaveBeenCalledTimes(2);
++  view.rerender(wrapper(two));
++  expect(screen.queryByText("live 1")).toBeNull();
++  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
++  expect(canceled).toHaveBeenCalledTimes(1);
++  view.rerender(wrapper(two, "second"));
++  await screen.findByText("ended 10");
++  expect(fetcher.mock.calls[2][1]?.signal?.aborted).toBe(true);
++  await act(async () => pendingSnapshot.resolve(snapshot(99)));
++  expect(screen.getByText("ended 10")).toBeTruthy();
++  view.rerender(wrapper(account(null, async () => "")));
++  expect(screen.getByText("signin")).toBeTruthy();
++  view.rerender(wrapper(late));
++  view.unmount();
++  await act(async () => pendingToken.resolve("obsolete"));
++  expect(fetcher).toHaveBeenCalledTimes(5);
++});
++
++test("a retryable service error and successful credential renewal resume the same job cursor", async () => {
++  const { states, cursors, token, delay } = await simulate(
++    snapshot(4),
++    new Response(null, { status: 503 }),
++    new Response(null, { status: 401 }),
++    feed(event(5)),
++    end(),
++  );
++  expect(cursors).toEqual([null, "4", "4", "4", "5"]);
++  expect(token.mock.calls.map(([fresh]) => fresh)).toEqual([
++    false,
++    false,
++    false,
++    true,
++    false,
++  ]);
++  expect(states.at(-1)?.progress?.watermark).toBe(5);
++  expect(delay).toHaveBeenCalledTimes(2);
++});
++
++test("aborting a retry timer releases the subscription before another connection opens", async () => {
++  vi.useFakeTimers();
++  try {
++    const fetcher = vi
++      .fn<typeof fetch>()
++      .mockResolvedValueOnce(snapshot(1))
++      .mockResolvedValueOnce(feed("retry: 999999\n\n"));
++    vi.stubGlobal("fetch", fetcher);
++    const reconnect = deferred<void>();
++    const controller = new AbortController();
++    const completed = subscribeProgress({
++      job: "first",
++      token: async () => "credential",
++      signal: controller.signal,
++      update: (state) => {
++        if (state.status === "reconnecting") reconnect.resolve();
++      },
++    });
++    await reconnect.promise;
++    expect(vi.getTimerCount()).toBe(1);
++    controller.abort();
++    await completed;
++    expect(vi.getTimerCount()).toBe(0);
++    await vi.runAllTimersAsync();
++    expect(fetcher).toHaveBeenCalledTimes(2);
++  } finally {
++    vi.useRealTimers();
++  }
++});

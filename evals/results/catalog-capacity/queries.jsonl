@@ -1,0 +1,4 @@
+{"concurrency":1,"engine":"Sqlite","operation":"first_page","p50_us":51,"p95_us":58,"p99_us":66,"page_plan":["SEARCH projects USING INTEGER PRIMARY KEY (rowid>?)"],"rows":50000,"samples":200,"warmup":5}
+{"concurrency":1,"engine":"Sqlite","operation":"deep_page","p50_us":51,"p95_us":71,"p99_us":101,"page_plan":["SEARCH projects USING INTEGER PRIMARY KEY (rowid>?)"],"rows":50000,"samples":200,"warmup":5}
+{"concurrency":1,"engine":"Sqlite","operation":"empty_page","p50_us":17,"p95_us":22,"p99_us":27,"page_plan":["SEARCH projects USING INTEGER PRIMARY KEY (rowid>?)"],"rows":50000,"samples":200,"warmup":5}
+{"concurrency":1,"engine":"Sqlite","operation":"count_projects","p50_us":22,"p95_us":36,"p99_us":52,"page_plan":[],"rows":50000,"samples":200,"warmup":5}

@@ -1,0 +1,191 @@
+{
+  "binary_sha256": "39daecf13fb442b72ba07475f78dfb5610525a60df925a15162ec0bafd08edbf",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpus": 12,
+  "rows": 50000,
+  "clients": 32,
+  "seconds": 12,
+  "warmup_per_operation": 5,
+  "p95_target_ms": 300,
+  "error_fraction": 0.001,
+  "highest_passing_rps": 240,
+  "first_failing_rps": 640,
+  "steps": [
+    {
+      "target_rps": 20,
+      "completed_rps": 20.08,
+      "elapsed_s": 11.952,
+      "operations": {
+        "first_page": {
+          "offered": 120,
+          "completed": 120,
+          "dropped": 0,
+          "statuses": {
+            "ok": 120
+          },
+          "p50_ms": 1.83,
+          "p95_ms": 4.21,
+          "p99_ms": 25.11,
+          "passed": true
+        },
+        "deep_page": {
+          "offered": 60,
+          "completed": 60,
+          "dropped": 0,
+          "statuses": {
+            "ok": 60
+          },
+          "p50_ms": 1.76,
+          "p95_ms": 22.61,
+          "p99_ms": 26.54,
+          "passed": true
+        },
+        "openapi": {
+          "offered": 60,
+          "completed": 60,
+          "dropped": 0,
+          "statuses": {
+            "ok": 60
+          },
+          "p50_ms": 1.51,
+          "p95_ms": 2.6,
+          "p99_ms": 16.06,
+          "passed": true
+        }
+      },
+      "passed": true
+    },
+    {
+      "target_rps": 80,
+      "completed_rps": 79.96,
+      "elapsed_s": 12.005,
+      "operations": {
+        "first_page": {
+          "offered": 480,
+          "completed": 480,
+          "dropped": 0,
+          "statuses": {
+            "ok": 480
+          },
+          "p50_ms": 1.63,
+          "p95_ms": 22.42,
+          "p99_ms": 26.27,
+          "passed": true
+        },
+        "deep_page": {
+          "offered": 240,
+          "completed": 240,
+          "dropped": 0,
+          "statuses": {
+            "ok": 240
+          },
+          "p50_ms": 1.55,
+          "p95_ms": 21.61,
+          "p99_ms": 25.64,
+          "passed": true
+        },
+        "openapi": {
+          "offered": 240,
+          "completed": 240,
+          "dropped": 0,
+          "statuses": {
+            "ok": 240
+          },
+          "p50_ms": 1.37,
+          "p95_ms": 20.83,
+          "p99_ms": 25.4,
+          "passed": true
+        }
+      },
+      "passed": true
+    },
+    {
+      "target_rps": 240,
+      "completed_rps": 239.86,
+      "elapsed_s": 12.007,
+      "operations": {
+        "first_page": {
+          "offered": 1440,
+          "completed": 1440,
+          "dropped": 0,
+          "statuses": {
+            "ok": 1440
+          },
+          "p50_ms": 1.39,
+          "p95_ms": 24.06,
+          "p99_ms": 28.61,
+          "passed": true
+        },
+        "deep_page": {
+          "offered": 720,
+          "completed": 720,
+          "dropped": 0,
+          "statuses": {
+            "ok": 720
+          },
+          "p50_ms": 1.5,
+          "p95_ms": 24.03,
+          "p99_ms": 28.59,
+          "passed": true
+        },
+        "openapi": {
+          "offered": 720,
+          "completed": 720,
+          "dropped": 0,
+          "statuses": {
+            "ok": 720
+          },
+          "p50_ms": 1.09,
+          "p95_ms": 22.95,
+          "p99_ms": 26.09,
+          "passed": true
+        }
+      },
+      "passed": true
+    },
+    {
+      "target_rps": 640,
+      "completed_rps": 636.81,
+      "elapsed_s": 12.021,
+      "operations": {
+        "first_page": {
+          "offered": 3840,
+          "completed": 3831,
+          "dropped": 9,
+          "statuses": {
+            "ok": 3831
+          },
+          "p50_ms": 1.68,
+          "p95_ms": 26.39,
+          "p99_ms": 35.88,
+          "passed": false
+        },
+        "deep_page": {
+          "offered": 1920,
+          "completed": 1912,
+          "dropped": 8,
+          "statuses": {
+            "ok": 1912
+          },
+          "p50_ms": 1.64,
+          "p95_ms": 25.86,
+          "p99_ms": 38.87,
+          "passed": false
+        },
+        "openapi": {
+          "offered": 1920,
+          "completed": 1912,
+          "dropped": 8,
+          "statuses": {
+            "ok": 1912
+          },
+          "p50_ms": 1.33,
+          "p95_ms": 24.47,
+          "p99_ms": 26.31,
+          "passed": false
+        }
+      },
+      "passed": false
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+--- a/web/src/App.tsx
++++ b/web/src/App.tsx
+@@ -7,6 +7,7 @@
+ import { NavLink, Route, Routes } from "react-router";
+ import { useTranslation } from "react-i18next";
+ import { Catalog } from "./catalog/Catalog";
++import { CatalogStatus } from "./catalog/CatalogStatus";
+ import { Report } from "./reports/Report";
+ import { useSession } from "./session";
+ import { Action, Layout, Row, Title } from "./ui";
+@@ -42,7 +43,10 @@
+           index
+           element={
+             <>
+-              <Title>{t("projects")}</Title>
++              <Row>
++                <Title>{t("projects")}</Title>
++                <CatalogStatus />
++              </Row>
+               <Catalog />
+             </>
+           }
+--- /dev/null
++++ b/web/src/catalog/CatalogStatus.tsx
+@@ -0,0 +1,13 @@
++import { useInfiniteQuery } from "@tanstack/react-query";
++import { CatalogStatusView } from "./CatalogStatusView";
++import { projectsQuery } from "./queries";
++
++export function CatalogStatus() {
++  const query = useInfiniteQuery(projectsQuery);
++  return (
++    <CatalogStatusView
++      count={query.data?.pages.reduce((sum, page) => sum + page.length, 0)}
++      unavailable={query.isError}
++    />
++  );
++}
+--- /dev/null
++++ b/web/src/catalog/CatalogStatusView.stories.tsx
+@@ -0,0 +1,58 @@
++import { useState } from "react";
++import type { Meta, StoryObj } from "@storybook/react-vite";
++import { expect, fn } from "storybook/test";
++import { CatalogStatusView } from "./CatalogStatusView";
++import { CatalogView } from "./CatalogView";
++import i18n from "../i18n";
++
++const meta = {
++  title: "Catalog/Loaded projects",
++  component: CatalogStatusView,
++} satisfies Meta<typeof CatalogStatusView>;
++export default meta;
++type Story = StoryObj<typeof meta>;
++
++export const Empty: Story = { args: { count: 0 } };
++export const Unavailable: Story = { args: { unavailable: true } };
++
++function PaginatedCatalog() {
++  const [projects, setProjects] = useState([{ id: 1, name: "Harbor" }]);
++  function loadMore() {
++    setProjects([...projects, { id: 2, name: "Foundation" }]);
++  }
++  return (
++    <>
++      <CatalogStatusView count={projects.length} />
++      <CatalogView
++        projects={projects}
++        loading={false}
++        loadingMore={false}
++        hasMore={projects.length === 1}
++        onMore={loadMore}
++        onRetry={fn()}
++      />
++    </>
++  );
++}
++
++export const LoadAndFilter: Story = {
++  render: () => <PaginatedCatalog />,
++  play: async ({ canvas, userEvent }) => {
++    const status = canvas.getByRole("status", {
++      name: i18n.t("loadedProjects"),
++    });
++    await expect(status).toHaveTextContent(
++      i18n.t("projectsLoaded", { count: 1 }),
++    );
++    await userEvent.click(canvas.getByRole("button", { name: i18n.t("more") }));
++    await expect(status).toHaveTextContent(
++      i18n.t("projectsLoaded", { count: 2 }),
++    );
++    await userEvent.type(canvas.getByRole("searchbox"), "Harbor");
++    await expect(canvas.getByRole("cell", { name: "Harbor" })).toBeVisible();
++    await expect(canvas.queryByRole("cell", { name: "Foundation" })).toBeNull();
++    await expect(status).toHaveTextContent(
++      i18n.t("projectsLoaded", { count: 2 }),
++    );
++  },
++};
+--- /dev/null
++++ b/web/src/catalog/CatalogStatusView.tsx
+@@ -0,0 +1,19 @@
++import { useTranslation } from "react-i18next";
++import { Text } from "../ui";
++
++export function CatalogStatusView({
++  count,
++  unavailable = false,
++}: {
++  count?: number;
++  unavailable?: boolean;
++}) {
++  const { t } = useTranslation();
++  return (
++    <Text role="status" aria-label={t("loadedProjects")} aria-atomic="true">
++      {count !== undefined
++        ? t("projectsLoaded", { count })
++        : unavailable && t("loadedCountUnavailable")}
++    </Text>
++  );
++}
+--- a/web/src/locales/en.json
++++ b/web/src/locales/en.json
+@@ -1,5 +1,9 @@
+ {
+   "projects": "Projects",
++  "loadedProjects": "Loaded projects",
++  "projectsLoaded_one": "{{count}} project loaded",
++  "projectsLoaded_other": "{{count}} projects loaded",
++  "loadedCountUnavailable": "Loaded project count unavailable",
+   "navigation": "Main navigation",
+   "projectId": "ID",
+   "projectName": "Name",
+--- a/web/src/locales/es.json
++++ b/web/src/locales/es.json
+@@ -1,5 +1,9 @@
+ {
+   "projects": "Proyectos",
++  "loadedProjects": "Proyectos cargados",
++  "projectsLoaded_one": "{{count}} proyecto cargado",
++  "projectsLoaded_other": "{{count}} proyectos cargados",
++  "loadedCountUnavailable": "No se pudo obtener el número de proyectos cargados",
+   "navigation": "Navegación principal",
+   "projectId": "ID",
+   "projectName": "Nombre",
+--- a/web/src/test/App.test.tsx
++++ b/web/src/test/App.test.tsx
+@@ -39,10 +39,13 @@
+   vi.stubGlobal("fetch", fetcher);
+   const user = userEvent.setup();
+   render(app());
+-  expect(screen.getByRole("status").textContent).toBe("Loading projects…");
++  expect(screen.getByRole("status", { name: "" }).textContent).toBe(en.loading);
+   await user.click(await screen.findByRole("button", { name: "Load more" }));
+   expect(await screen.findByRole("alert")).toBeTruthy();
+   expect(screen.getByText("Project 1")).toBeTruthy();
++  expect(
++    screen.getByRole("status", { name: en.loadedProjects }).textContent,
++  ).toBe("50 projects loaded");
+   await user.click(screen.getByRole("button", { name: "Retry" }));
+   expect(await screen.findByText("Harbor")).toBeTruthy();
+   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+@@ -53,6 +56,14 @@
+   await user.type(screen.getByRole("searchbox"), "HARB");
+   expect(screen.queryByText("Project 1")).toBeNull();
+   expect(screen.getByText("Harbor")).toBeTruthy();
++  expect(
++    screen.getByRole("status", { name: en.loadedProjects }).textContent,
++  ).toBe("51 projects loaded");
++  await user.click(screen.getByRole("button", { name: en.language }));
++  expect(
++    screen.getByRole("status", { name: es.loadedProjects }).textContent,
++  ).toBe("51 proyectos cargados");
++  expect(fetcher).toHaveBeenCalledTimes(3);
+ });
+ 
+ test("navigates to an authenticated report and translates the stable server error", async () => {
+--- /dev/null
++++ b/web/src/test/CatalogStatus.test.tsx
+@@ -0,0 +1,75 @@
++import { act, render, screen } from "@testing-library/react";
++import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
++import { expect, test, vi } from "vitest";
++import { Catalog } from "../catalog/Catalog";
++import { CatalogStatus } from "../catalog/CatalogStatus";
++import { Layout } from "../ui";
++import en from "../locales/en.json";
++
++test.each([
++  { first: "catalog", when: "pending" },
++  { first: "indicator", when: "pending" },
++  { first: "catalog", when: "fresh" },
++  { first: "indicator", when: "fresh" },
++])("mounts $first first and shares its $when page", async ({ first, when }) => {
++  let finish!: (response: Response) => void;
++  const response = new Promise<Response>((resolve) => {
++    finish = resolve;
++  });
++  const fetcher = vi.fn().mockReturnValue(response);
++  vi.stubGlobal("fetch", fetcher);
++  const client = new QueryClient();
++  const catalog = <Catalog key="catalog" />;
++  const indicator = <CatalogStatus key="indicator" />;
++  const ordered =
++    first === "catalog" ? [catalog, indicator] : [indicator, catalog];
++  function consumers(count: number) {
++    return (
++      <QueryClientProvider client={client}>
++        <Layout>{ordered.slice(0, count)}</Layout>
++      </QueryClientProvider>
++    );
++  }
++  const view = render(consumers(1));
++  expect(fetcher).toHaveBeenCalledTimes(1);
++  if (when === "pending") view.rerender(consumers(2));
++  await act(async () => finish(Response.json([{ id: 1, name: "Harbor" }])));
++  await screen.findByText(first === "catalog" ? "Harbor" : "1 project loaded");
++  if (when === "fresh") view.rerender(consumers(2));
++  expect(await screen.findByRole("cell", { name: "Harbor" })).toBeTruthy();
++  expect(
++    (await screen.findByRole("status", { name: en.loadedProjects }))
++      .textContent,
++  ).toBe("1 project loaded");
++  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
++    "/api/v1/projects?after=0",
++  ]);
++  view.unmount();
++  client.clear();
++});
++
++test.each([
++  { response: () => Response.json([]), expected: "0 projects loaded" },
++  {
++    response: () => Response.json({ code: "unavailable" }, { status: 503 }),
++    expected: en.loadedCountUnavailable,
++  },
++])(
++  "standalone indicator announces $expected",
++  async ({ response, expected }) => {
++    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
++    const client = new QueryClient({
++      defaultOptions: { queries: { retry: false } },
++    });
++    render(
++      <QueryClientProvider client={client}>
++        <Layout>
++          <CatalogStatus />
++        </Layout>
++      </QueryClientProvider>,
++    );
++    const region = screen.getByRole("status", { name: en.loadedProjects });
++    expect(region.textContent).toBe("");
++    expect(await screen.findByText(expected)).toBe(region);
++  },
++);

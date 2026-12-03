@@ -1,5 +1,7 @@
 # Testing the skills on generated apps
 
+The [review panel and React feature trials](review_panel/README.md) exercise the expanded skills on a generated application. A [release-mode capacity sample](results/catalog-capacity/README.md) records endpoint and repository measurements separately.
+
 The first pilot used revision `18fd8ee` and four independent agent sessions. Both catalog implementations passed all 15 acceptance checks. Both incident reviews reached the same operational decision. The clearest difference was that the agent using the SLO skill quantified the rapid deterioration in the last five minutes. One pair per task is too small a sample to estimate a general improvement.
 
 ## What the pilot measured
@@ -13,7 +15,7 @@ Each pair received the same product request, source, dependencies, generated AGE
 
 The numeric objectives initially appeared only in the SLO skill. Both agents received the same confirmed objectives on a second pass to separate access to those numbers from the quality of the analysis. This was a synthetic log exercise. The reports propose production diagnostics and staging experiments. Neither exercised production traffic.
 
-The unmodified app passed 4/15 catalog checks as a negative control. Most failures were expected because the new feature was absent. One failure also exposed a shipping defect. The live specification marks `after` as a required path parameter on `/api/v1/projects`, although the router accepts it as an optional query parameter. Both agents corrected this independently in their example app. A small permanent contract test in the starter would catch it.
+The unmodified pilot app passed 4/15 catalog checks as a negative control. Most failures were expected because the new feature was absent. One failure exposed a shipping defect. The live specification marked `after` as a required path parameter on `/api/v1/projects`, although the router accepted it as an optional query parameter. Both agents corrected this independently in their example app. The starter now includes the correction and a live contract check.
 
 See the [per-check results](results/18fd8ee/catalog.json), [guided implementation](results/18fd8ee/catalog-with-skills.diff), [control implementation](results/18fd8ee/catalog-without-skills.diff), [guided incident review](results/18fd8ee/incident-with-skills.md) and [control incident review](results/18fd8ee/incident-without-skills.md).
 
