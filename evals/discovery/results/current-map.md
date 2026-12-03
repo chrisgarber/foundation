@@ -19,7 +19,7 @@ The scheduler removes an airing by its own identifier. The selected airing disap
 
 ## Acceptance examples and proposed code owners
 
-Radio-specific modules below are planned. The existing [route registry](../api/src/main.rs), [authentication](../api/src/auth.rs), [migrations](../api/src/migrations.rs) and [API tests](../api/src/tests.rs) provide integration points.
+Radio-specific modules below are planned. The existing [route registry](../../../templates/app/api/src/main.rs), [authentication](../../../templates/app/api/src/auth.rs), [migrations](../../../templates/app/api/src/migrations.rs) and [API tests](../../../templates/app/api/src/tests.rs) provide integration points.
 
 | Check through the application | Owner to implement it |
 | --- | --- |

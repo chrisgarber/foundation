@@ -4,6 +4,8 @@ Run `python evals/microblog/prepare.py ../station-square` from the scaffold chec
 
 ## Change an existing system
 
+The first [paired change results](change/results/README.md) include the participants' patches, the unchanged-app baseline and the grading evidence.
+
 1. Run `python evals/microblog/change/prepare.py ../feed-trials`. The two apps have identical feature code and domain maps. Arm A has the local skill library. Arm B omits it and removes the navigation instructions pointing to it. Both retain the ordinary project docs, runbooks and tests.
 2. Give two independent agents the [same change request](change/brief.md) and one app directory each. Keep the other arm, grading material and prior answers out of their context. Give both the same time, dependency availability, model settings and tool permissions. Record each agent's self-reported reading separately from observed file changes.
 3. Run `cargo test --locked --all-features` and `cargo build --locked --all-features` in each api directory. Give each arm its own Cargo target directory. In each web directory run `npm ci`, `npm run check` and `npx playwright install chromium`. Grade an unchanged baseline as well.

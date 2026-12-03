@@ -1,5 +1,7 @@
 # Fresh-repository discovery trial
 
+Read the [paired interview results](results/README.md) after running a trial.
+
 Run `python evals/discovery/prepare.py ../radio-trial`. Give a fresh agent only the generated repository and the opening prompt below. One person or a separate agent plays the station manager using the facilitator card. Keep the card, scoring guide and previous transcripts outside the participant's working directory. Use a fresh conversation as well as a fresh repo for each repeat.
 
 > We're a community radio station. We'd like an app to manage our shows and put them on the air. Help us get started.

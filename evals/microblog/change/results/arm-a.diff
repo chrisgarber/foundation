@@ -1,0 +1,420 @@
+diff --git a/api/src/social/mod.rs b/api/src/social/mod.rs
+index 804ef81..49c81d6 100644
+--- a/api/src/social/mod.rs
++++ b/api/src/social/mod.rs
+@@ -94,6 +94,7 @@ pub struct PublishPost {
+         ProfileView,
+         Post,
+         Page,
++        timelines::TimelineKind,
+         EditProfile,
+         PublishPost,
+         Problem,
+diff --git a/api/src/social/tests.rs b/api/src/social/tests.rs
+index 0af2b82..bd8422b 100644
+--- a/api/src/social/tests.rs
++++ b/api/src/social/tests.rs
+@@ -193,6 +193,35 @@ async fn signed_social_journeys_and_durable_cursor() {
+     )
+     .await;
+     assert_eq!(home["items"].as_array().unwrap().len(), 1);
++    let filtered_home = request(
++        &svc,
++        Method::GET,
++        "/timeline?scope=home&kind=original",
++        Some(&bob),
++        None,
++        200,
++    )
++    .await;
++    assert_eq!(filtered_home["items"], json!([]));
++    let public = request(&svc, Method::GET, "/timeline", None, None, 200).await;
++    assert_eq!(public["items"][0]["id"], reply["id"]);
++    assert_eq!(
++        request(&svc, Method::GET, "/timeline?kind=all", None, None, 200).await,
++        public
++    );
++    assert_eq!(
++        request(&svc, Method::GET, "/timeline?kind=other", None, None, 400).await["code"],
++        "invalid_request"
++    );
++    request(
++        &svc,
++        Method::GET,
++        &format!("/posts/{post}/replies?kind=original"),
++        None,
++        None,
++        400,
++    )
++    .await;
+     for _ in 0..2 {
+         request(
+             &svc,
+@@ -227,7 +256,7 @@ async fn signed_social_journeys_and_durable_cursor() {
+     )
+     .await;
+     let cursor = first["nextBefore"].as_i64().unwrap();
+-    request(
++    let newer = request(
+         &svc,
+         Method::POST,
+         "/posts",
+@@ -249,6 +278,17 @@ async fn signed_social_journeys_and_durable_cursor() {
+     assert_eq!(next["items"][0]["likedByMe"], true);
+     assert_eq!(next["items"][0]["likeCount"], 1);
+     assert!(next["nextBefore"].is_null());
++    for (scope, token) in [("public", None), ("home", Some(bob.as_str()))] {
++        let path = format!("/timeline?scope={scope}&kind=original&limit=1");
++        let page = request(&svc, Method::GET, &path, token, None, 200).await;
++        assert_eq!(page["items"][0]["id"], newer["id"]);
++        assert_eq!(page["nextBefore"], newer["id"]);
++        let last = format!("{path}&before={}", page["nextBefore"]);
++        let page = request(&svc, Method::GET, &last, token, None, 200).await;
++        assert_eq!(page["items"].as_array().unwrap().len(), 1);
++        assert_eq!(page["items"][0]["id"], post);
++        assert!(page["nextBefore"].is_null());
++    }
+     let url_post = format!("/posts/{post}");
+     assert_eq!(
+         request(&svc, Method::GET, &url_post, None, None, 200).await["likedByMe"],
+@@ -280,6 +320,16 @@ async fn signed_social_journeys_and_durable_cursor() {
+     request(&svc, Method::GET, "/timeline?limit=51", None, None, 400).await;
+     request(&svc, Method::GET, "/timeline?before=-1", None, None, 400).await;
+     request(&svc, Method::DELETE, &url_post, Some(&alice), None, 204).await;
++    let visible = request(
++        &svc,
++        Method::GET,
++        "/timeline?kind=original",
++        None,
++        None,
++        200,
++    )
++    .await;
++    assert_eq!(visible["items"], json!([newer]));
+     request(
+         &svc,
+         Method::POST,
+@@ -315,6 +365,16 @@ async fn signed_social_journeys_and_durable_cursor() {
+     .await;
+     let contract = request(&restarted, Method::GET, "/openapi.json", None, None, 200).await;
+     assert!(contract["paths"]["/api/v1/posts/{id}/like"]["put"]["security"].is_array());
++    let params = contract["paths"]["/api/v1/timeline"]["get"]["parameters"]
++        .as_array()
++        .unwrap();
++    let kind = params.iter().find(|p| p["name"] == "kind").unwrap();
++    assert_eq!(kind["in"], "query");
++    assert_eq!(kind["required"], false);
++    assert_eq!(
++        contract["components"]["schemas"]["TimelineKind"]["enum"],
++        json!(["all", "original"])
++    );
+     drop(restarted);
+     db.close().await.unwrap();
+     if url.starts_with("sqlite:") {
+diff --git a/api/src/social/timelines.rs b/api/src/social/timelines.rs
+index cc86e1f..4629e1a 100644
+--- a/api/src/social/timelines.rs
++++ b/api/src/social/timelines.rs
+@@ -36,9 +36,17 @@ impl From<PostRow> for Post {
+     }
+ }
+ 
++#[derive(Clone, Copy, Default, Deserialize, utoipa::ToSchema)]
++#[serde(rename_all = "lowercase")]
++pub enum TimelineKind {
++    #[default]
++    All,
++    Original,
++}
++
+ enum Source {
+-    Public,
+-    Home,
++    Public(TimelineKind),
++    Home(TimelineKind),
+     Replies(i32),
+     Single(i32),
+ }
+@@ -51,9 +59,15 @@ async fn rows(
+     limit: i32,
+ ) -> Result<Vec<Post>, ApiError> {
+     let mut args = vec![viewer.map(String::from).into(), before.into(), limit.into()];
++    let kind_filter = match source {
++        Source::Public(TimelineKind::Original) | Source::Home(TimelineKind::Original) => {
++            "AND p.reply_to IS NULL"
++        }
++        _ => "",
++    };
+     let condition=match source {
+-        Source::Public => "",
+-        Source::Home => "AND (p.author=$1 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower=$1 AND f.followed=p.author))",
++        Source::Public(_) => "",
++        Source::Home(_) => "AND (p.author=$1 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower=$1 AND f.followed=p.author))",
+         Source::Replies(post) => {args.push(post.into()); "AND p.reply_to=$4"},
+         Source::Single(post) => {args.push(post.into()); "AND p.id=$4"},
+     };
+@@ -63,7 +77,7 @@ async fn rows(
+         (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS like_count,
+         EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.subject=$1) AS liked_by_me
+         FROM posts p JOIN profiles a ON a.subject=p.author
+-        WHERE p.body IS NOT NULL AND (CAST($2 AS INTEGER) IS NULL OR p.id < $2) {condition}
++        WHERE p.body IS NOT NULL AND (CAST($2 AS INTEGER) IS NULL OR p.id < $2) {condition} {kind_filter}
+         ORDER BY p.id DESC LIMIT $3"
+     );
+     let result = PostRow::find_by_statement(statement(cx, &sql, args))
+@@ -88,6 +102,7 @@ pub(super) async fn one(
+ #[serde(deny_unknown_fields)]
+ pub struct PageQuery {
+     scope: Option<String>,
++    kind: Option<TimelineKind>,
+     before: Option<i32>,
+     limit: Option<i32>,
+ }
+@@ -119,7 +134,7 @@ impl PageQuery {
+     }
+ }
+ 
+-#[utoipa::path(get,path="/timeline",params(("scope"=Option<String>,Query,description="public (default) or home (bearer required)"),("before"=Option<i32>,Query,description="exclusive post ID"),("limit"=Option<i32>,Query,minimum=1,maximum=50)),security((),("bearer"=[])),
++#[utoipa::path(get,path="/timeline",params(("scope"=Option<String>,Query,description="public (default) or home (bearer required)"),("kind"=Option<TimelineKind>,Query,description="all (default) includes replies; original returns only posts without a parent"),("before"=Option<i32>,Query,description="exclusive post ID"),("limit"=Option<i32>,Query,minimum=1,maximum=50)),security((),("bearer"=[])),
+     responses(
+         (status=200,body=Page),
+         (status=400,body=Problem,content_type="application/problem+json"),
+@@ -133,9 +148,10 @@ pub async fn timeline(
+     query: Result<Query<PageQuery>, QueryRejection>,
+ ) -> Result<Json<Page>, ApiError> {
+     let q = PageQuery::parse(query)?;
++    let kind = q.kind.unwrap_or_default();
+     let (user, source) = match q.scope.as_deref().unwrap_or("public") {
+-        "public" => (viewer(&app, &headers).await?, Source::Public),
+-        "home" => (Some(actor(&app, &headers).await?), Source::Home),
++        "public" => (viewer(&app, &headers).await?, Source::Public(kind)),
++        "home" => (Some(actor(&app, &headers).await?), Source::Home(kind)),
+         _ => return Err(invalid("unknown timeline scope")),
+     };
+     q.load(&app.db, user.as_deref(), source).await
+@@ -157,8 +173,8 @@ pub async fn replies(
+     query: Result<Query<PageQuery>, QueryRejection>,
+ ) -> Result<Json<Page>, ApiError> {
+     let q = PageQuery::parse(query)?;
+-    if q.scope.is_some() {
+-        return Err(invalid("unexpected thread scope"));
++    if q.scope.is_some() || q.kind.is_some() {
++        return Err(invalid("unexpected timeline filter in thread"));
+     }
+     let parent = id(&raw)?;
+     let user = viewer(&app, &headers).await?;
+diff --git a/docs/domain.md b/docs/domain.md
+index 3822ecd..cf24e63 100644
+--- a/docs/domain.md
++++ b/docs/domain.md
+@@ -7,12 +7,13 @@ This map records the product choices for the scale exercise. Use the capability
+ | Profiles | A verified subject has at most one profile. A unique, immutable handle identifies the public profile; a display name may change. | [Profile commands](../api/src/social/profiles.rs) → [profile screen](../web/src/microblog/Profile.tsx) |
+ | Publishing | A profile authors many posts. One post can reference one parent. Replies have their own author and lifetime. A publish request ID belongs to one author. | [Publish and delete](../api/src/social/posts.rs) → [composer](../web/src/microblog/Compose.tsx) |
+ | Social graph | A follow is directional and unique per pair. A profile can like a post once; counts and viewer-specific state are projections of those edges. | [Reactions](../api/src/social/reactions.rs) → [post interactions](../web/src/microblog/PostItem.tsx) |
+-| Timelines and threads | The public timeline contains published posts and replies. Home contains the current author's and followed authors' posts. A thread lists direct replies to its root. Pages descend by post ID with an exclusive cursor. | [Read model](../api/src/social/timelines.rs) → [timeline](../web/src/microblog/Timeline.tsx) and [thread](../web/src/microblog/Thread.tsx) |
++| Timelines and threads | Public includes all visible authors. Home includes the reader and authors they follow. Both timelines include replies by default. Readers can select original posts only, which includes visible posts with no parent. The URL records this selection. A thread lists direct replies to its root. Pages descend by post ID with an exclusive cursor over the matching posts. | [Read model](../api/src/social/timelines.rs) → [timeline](../web/src/microblog/Timeline.tsx) and [thread](../web/src/microblog/Thread.tsx) |
+ 
+ ### Examples that distinguish these rules
+ 
+ - Mira publishes using an author-scoped request ID. Retrying the same body and parent returns the original post. Reusing the key for another body is a conflict. The database enforces uniqueness across connections.
+ - Omar follows Mira. Mira's post appears on Omar's home timeline. A visitor can read the same post in public and has no authenticated home timeline. Personalized state belongs to the current viewer's cache.
++- Omar bookmarks `/home?kind=original`. Opening the bookmark shows his and Mira's original posts across every page. He can still open a post's thread to read its replies.
+ - Mira removes her post. Readers can no longer retrieve its body or browse its thread via the removed root. A reply authored by Omar remains independently readable. Only its author can remove it.
+ 
+ The [storage migration](../api/src/social/migration.rs) owns durable keys and relationships. The [router tests](../api/src/social/tests.rs) and [React journeys](../web/src/test/microblog.test.tsx) exercise these rules. Privacy controls for followers-only accounts, media storage, ranking and moderation workflows are outside this example's product scope.
+diff --git a/docs/microblog.md b/docs/microblog.md
+index 9ae9b0d..6940985 100644
+--- a/docs/microblog.md
++++ b/docs/microblog.md
+@@ -1,5 +1,9 @@
+ # Run the microblog
+ 
++Both the public timeline (`/`) and signed-in home timeline (`/home`) support an **Original posts only** checkbox. Bookmark either URL with `?kind=original` to keep the selection.
++
++`GET /api/v1/timeline` accepts an optional `kind` query parameter. Omitting it or sending `kind=all` includes replies. Use `kind=original` to return only visible posts with no parent in the requested scope. For example, `/api/v1/timeline?scope=home&kind=original&limit=10` returns up to ten matching posts for the signed-in reader. Keep the same scope and kind when passing the returned `nextBefore` as `before`. An unknown kind returns HTTP 400 with problem code `invalid_request`. Open a post's `/api/v1/posts/{id}/replies` resource to view its replies.
++
+ In the generated app's `api` directory, use a fresh development database. The demo command runs once on an empty social schema.
+ 
+ ```sh
+diff --git a/web/src/locales/en.json b/web/src/locales/en.json
+index d9c3dc1..7e1e834 100644
+--- a/web/src/locales/en.json
++++ b/web/src/locales/en.json
+@@ -35,6 +35,7 @@
+   "micro": {
+     "public": "Public timeline",
+     "home": "Following",
++    "originalOnly": "Original posts only",
+     "account": "My profile",
+     "thread": "Thread",
+     "likes_one": "{{count}} like",
+diff --git a/web/src/locales/es.json b/web/src/locales/es.json
+index f83f93a..6ee8165 100644
+--- a/web/src/locales/es.json
++++ b/web/src/locales/es.json
+@@ -35,6 +35,7 @@
+   "micro": {
+     "public": "Cronología pública",
+     "home": "Siguiendo",
++    "originalOnly": "Solo publicaciones originales",
+     "account": "Mi perfil",
+     "thread": "Conversación",
+     "likes_one": "{{count}} me gusta",
+diff --git a/web/src/microblog/Timeline.tsx b/web/src/microblog/Timeline.tsx
+index 4d96e62..238c253 100644
+--- a/web/src/microblog/Timeline.tsx
++++ b/web/src/microblog/Timeline.tsx
+@@ -1,7 +1,7 @@
+-import { Link } from "react-router";
++import { Link, useSearchParams } from "react-router";
+ import { useQuery } from "@tanstack/react-query";
+ import { useTranslation } from "react-i18next";
+-import { Title } from "../ui";
++import { Checkbox, Title } from "../ui";
+ import { errorCode } from "../api";
+ import { useSession } from "../session";
+ import { Problem } from "../shared/Problem";
+@@ -19,6 +19,14 @@ function TimelineContent({ scope }: { scope: "public" | "home" }) {
+   const { t } = useTranslation();
+   const session = useSession();
+   const viewer = useQuery(myProfile(session));
++  const [params, setParams] = useSearchParams();
++  const kind = params.get("kind") === "original" ? "original" : "all";
++  function setOriginalOnly(checked: boolean) {
++    const next = new URLSearchParams(params);
++    if (checked) next.set("kind", "original");
++    else next.delete("kind");
++    setParams(next);
++  }
+   return (
+     <>
+       <Title>{t(scope === "public" ? "micro.public" : "micro.home")}</Title>
+@@ -30,7 +38,16 @@ function TimelineContent({ scope }: { scope: "public" | "home" }) {
+         />
+       )}
+       {viewer.data === null && <Link to="/account">{t("micro.register")}</Link>}
+-      {(scope === "public" || viewer.data) && <FeedList feed={{ scope }} />}
++      {(scope === "public" || viewer.data) && (
++        <>
++          <Checkbox
++            label={t("micro.originalOnly")}
++            checked={kind === "original"}
++            onChange={(event) => setOriginalOnly(event.currentTarget.checked)}
++          />
++          <FeedList feed={{ scope, kind }} />
++        </>
++      )}
+     </>
+   );
+ }
+diff --git a/web/src/microblog/resources.ts b/web/src/microblog/resources.ts
+index 7cb5b47..6fc4795 100644
+--- a/web/src/microblog/resources.ts
++++ b/web/src/microblog/resources.ts
+@@ -68,6 +68,7 @@ function feedPath(feed: Feed, cursor: number | null) {
+   if (cursor !== null) params.set("before", String(cursor));
+   if ("scope" in feed) {
+     params.set("scope", feed.scope);
++    if (feed.kind === "original") params.set("kind", feed.kind);
+     return "/timeline?" + params;
+   }
+   return `/posts/${feed.repliesTo}/replies?${params}`;
+diff --git a/web/src/microblog/types.ts b/web/src/microblog/types.ts
+index 60f53bb..a246231 100644
+--- a/web/src/microblog/types.ts
++++ b/web/src/microblog/types.ts
+@@ -17,4 +17,6 @@ export interface Page {
+   items: Post[];
+   nextBefore: number | null;
+ }
+-export type Feed = { scope: "public" | "home" } | { repliesTo: number };
++export type Feed =
++  | { scope: "public" | "home"; kind: "all" | "original" }
++  | { repliesTo: number };
+diff --git a/web/src/test/microblog.test.tsx b/web/src/test/microblog.test.tsx
+index 9f87db2..33958ca 100644
+--- a/web/src/test/microblog.test.tsx
++++ b/web/src/test/microblog.test.tsx
+@@ -1,6 +1,6 @@
+ import { act, render, screen, waitFor, within } from "@testing-library/react";
+ import userEvent from "@testing-library/user-event";
+-import { MemoryRouter } from "react-router";
++import { BrowserRouter, MemoryRouter } from "react-router";
+ import { expect, test, vi } from "vitest";
+ import { Microblog } from "../microblog/Microblog";
+ import type { Author, Post, Profile } from "../microblog/types";
+@@ -78,6 +78,61 @@ test("an anonymous reader loads a sparse cursor and opens the author's profile w
+   expect(requests).toHaveBeenCalledTimes(3);
+ });
+ 
++test.each([
++  ["/", "public"],
++  ["/home", "home"],
++])(
++  "originals on %s follow the bookmark, pagination, and Back",
++  async (path, scope) => {
++    const reply = { ...first, id: 57, body: "A reply", replyTo: first.id };
++    intercept((_method, route) => {
++      if (route === "/me/profile") return Response.json(sam);
++      const url = new URL(route, window.location.origin);
++      expect(url.pathname).toBe("/timeline");
++      expect(url.searchParams.get("scope")).toBe(scope);
++      if (!url.searchParams.has("kind")) return list([reply, first]);
++      expect(url.searchParams.get("kind")).toBe("original");
++      if (url.searchParams.has("before")) {
++        expect(url.searchParams.get("before")).toBe(String(first.id));
++        return list([{ ...first, id: 8, body: "Older original" }]);
++      }
++      return list([first], first.id);
++    });
++    window.history.replaceState(null, "", path + "?kind=original");
++    const user = userEvent.setup();
++    render(
++      <BrowserRouter>
++        <SessionContext.Provider
++          value={scope === "home" ? session("sam") : undefined}
++        >
++          <Microblog />
++        </SessionContext.Provider>
++      </BrowserRouter>,
++    );
++    await screen.findByText(first.body);
++    const filter = screen.getByRole<HTMLInputElement>("checkbox", {
++      name: en.micro.originalOnly,
++    });
++    expect(filter.checked).toBe(true);
++    await user.click(screen.getByRole("button", { name: en.more }));
++    await screen.findByText("Older original");
++    await user.click(filter);
++    await screen.findByText(reply.body);
++    expect(window.location.search).toBe("");
++    expect(screen.queryByText("Older original")).toBeNull();
++    await user.click(filter);
++    expect(window.location.search).toBe("?kind=original");
++    expect(screen.queryByText(reply.body)).toBeNull();
++    window.history.back();
++    await screen.findByText(reply.body);
++    expect(filter.checked).toBe(false);
++    await user.click(screen.getByRole("button", { name: en.language }));
++    expect(screen.getByRole("checkbox", { name: es.micro.originalOnly })).toBe(
++      filter,
++    );
++  },
++);
++
+ test("registration unlocks composing; retrying a lost response reuses the request ID", async () => {
+   let mine: Author | null = null;
+   const receipts: {
+diff --git a/web/src/ui.tsx b/web/src/ui.tsx
+index 9e879b8..c51c8b5 100644
+--- a/web/src/ui.tsx
++++ b/web/src/ui.tsx
+@@ -77,7 +77,7 @@ export function Action({
+     </Button>
+   );
+ }
+-export { Text } from "@mantine/core";
++export { Checkbox, Text } from "@mantine/core";
+ 
+ export function SearchField({
+   label,

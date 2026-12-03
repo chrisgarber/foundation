@@ -39,9 +39,11 @@ try {
   const checkbox = page.getByRole("checkbox", { name: "Original posts only", exact: true });
   await page.goto(origin);
   await topReply.waitFor();
-  await checkbox.check();
+  // Router-backed controlled inputs can commit in a transition after the click.
+  await checkbox.click();
+  await page.waitForURL(url => url.searchParams.get("kind") === "original");
   await rootPost.waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("kind"), "original");
+  assert.ok(await checkbox.isChecked());
   assert.equal(await topReply.count(), 0);
   await page.reload();
   await rootPost.waitFor();

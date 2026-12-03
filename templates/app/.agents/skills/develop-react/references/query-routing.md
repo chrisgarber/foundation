@@ -1,5 +1,7 @@
 # Query and route ownership
 
+For a bookmarkable filter on a personalized feed, follow the [timeline filter example](../../design-rest/references/timeline-filter.md) through the URL, cache and backing query.
+
 Use serializable keys shaped by response identity. A detail key might be `['projects', 'detail', tenantId, projectId]`; list keys include filters and sort. An infinite query keeps its next cursor in pageParam under a list identity. Never include tokens in keys. During logout or tenant switch, cancel or dispose private requests and clear or partition caches before showing the next session. A disabled subscription may retain its previous data.
 
 Forward the query function's abort signal to fetch. Check response.ok and decode the stable error contract. A mounted observer can share an in-flight request with another observer on the same client and key. TanStack Query treats data as stale by default. Choose staleTime based on tolerable staleness, configure retry for transient reads, and invalidate the affected keys after a successful write. Avoid retrying permission failures or automatically repeating a non-idempotent write. gcTime governs retention of inactive entries, separate from freshness. [Query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys) · [Query defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)

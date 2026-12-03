@@ -1,0 +1,38 @@
+{
+  "baseline": {
+    "legacy page": true,
+    "explicit all": false,
+    "filtered before limit": false,
+    "filtered final page": false,
+    "filtered exhaustion": false,
+    "thread unaffected": true,
+    "unknown kind": true,
+    "home requires identity": false,
+    "OpenAPI optional query parameter": false,
+    "browser URL, rows, history, reload, translation": false
+  },
+  "a": {
+    "legacy page": true,
+    "explicit all": true,
+    "filtered before limit": true,
+    "filtered final page": true,
+    "filtered exhaustion": true,
+    "thread unaffected": true,
+    "unknown kind": true,
+    "home requires identity": true,
+    "OpenAPI optional query parameter": true,
+    "browser URL, rows, history, reload, translation": true
+  },
+  "b": {
+    "legacy page": true,
+    "explicit all": true,
+    "filtered before limit": true,
+    "filtered final page": true,
+    "filtered exhaustion": true,
+    "thread unaffected": true,
+    "unknown kind": true,
+    "home requires identity": true,
+    "OpenAPI optional query parameter": true,
+    "browser URL, rows, history, reload, translation": true
+  }
+}

@@ -22,7 +22,9 @@ def prepare(destination, ui="mantine", auth="auth0", ci="github"):
         shutil.copytree(LAB / "frontend/web", app / "web", dirs_exist_ok=True)
         shutil.copyfile(LAB / "frontend/kits" / ui / "fields.tsx",
                         app / "web/src/microblog/fields.tsx")
-        shutil.copyfile(LAB / "domain.md", app / "docs/domain.md")
+        model = (LAB / "domain.md").read_text(encoding="utf-8")
+        model = model.replace("](backend/api/", "](../api/").replace("](frontend/web/", "](../web/")
+        (app / "docs/domain.md").write_text(model, encoding="utf-8")
         shutil.copyfile(LAB / "run.md", app / "docs/microblog.md")
         with (app / "README.md").open("a", encoding="utf-8") as readme:
             readme.write("\n## Microblog\n\n[Run the microblog](docs/microblog.md) · [Domain model](docs/domain.md)\n")
