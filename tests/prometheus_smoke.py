@@ -95,8 +95,8 @@ def run(app, binary, server):
                 assert value == expected, (query, expected, value)
             fixture["eventually"](check)
 
-        def counter(status, count):
-            observed('sum(foundation_http_requests_total{rollout_hash="candidate",'
+        def counter(revision, status, count):
+            observed(f'sum(foundation_http_requests_total{{rollout_hash="{revision}",'
                      f'route="{CATALOG}",status_class="{status}"}})', count)
 
         def decision(stage, revision, expected, future=0):
@@ -109,10 +109,16 @@ def run(app, binary, server):
             return values
 
         observed('sum(up{job="foundation-api",rollout_hash="candidate"})', 2)
-        counter("5xx", 0)
+        # Prometheus schedules each revision's scrape independently. Establish
+        # a zero baseline in every series before generating the request burst.
+        observed('count(count_over_time(up{job="foundation-api"}[2m]) >= 2)', 5)
+        for revision in ("candidate", "control", "partial"):
+            counter(revision, "2xx", 0)
+        counter("candidate", "5xx", 0)
         read(fast)
-        counter("2xx", 1)
-        assert decision("low traffic", "candidate", False)["requests"] < 100
+        counter("candidate", "2xx", 1)
+        low = decision("low traffic", "candidate", False)
+        assert low["missing_targets"] == 0 and low["requests"] < 100
 
         def slow_reads(number):
             # Hold the local SQLite read lock across request handling, so the
@@ -129,27 +135,28 @@ def run(app, binary, server):
         slow_reads(1)
         for _ in range(128):
             read(fast)
-        counter("2xx", 130)
+        counter("candidate", "2xx", 130)
         healthy = decision("healthy across replicas", "candidate", True)
         assert healthy["errors"] == 0 and healthy["p95_s"] <= 0.30
         observed('sum(up{rollout_hash="partial"})', 2)
+        counter("partial", "2xx", 129)
         assert decision("partial metrics", "partial", False)["missing_targets"] == 1
         stale = decision("old scrape", "candidate", False, future=50)
         assert stale["scrape_age_s"] > 45 and stale["requests"] >= 100
 
         slow_reads(8)
         slow_reads(8)
-        counter("2xx", 146)
+        counter("candidate", "2xx", 146)
         assert decision("slow catalog", "candidate", False)["p95_s"] > 0.30
+        counter("control", "2xx", 129)
         decision("other revision isolated", "control", True)
 
         with closing(sqlite3.connect(directory / "fast" / "fixture.db")) as db:
             db.execute("ALTER TABLE projects RENAME TO unavailable")
         for _ in range(12):
             read(fast, 503)
-        counter("5xx", 12)
-        observed('sum(foundation_http_requests_total{rollout_hash="control",'
-                 f'route="{CATALOG}",status_class="5xx"}})', 12)
+        counter("candidate", "5xx", 12)
+        counter("control", "5xx", 12)
         errors = decision("server errors", "control", False)
         assert errors["errors"] > 0.01 * errors["requests"] and errors["p95_s"] <= 0.30
         try:
