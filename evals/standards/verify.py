@@ -19,9 +19,17 @@ def verify(trial):
         previous = workspace / executable
         built = target / "debug" / executable
         for case in ("reference", "case-k4", "case-p7"):
-            api = trial / case / "api"
-            subprocess.run(["cargo", "test", "--locked", "--all-features"], cwd=api, env=env, check=True)
-            subprocess.run(["cargo", "build", "--locked", "--all-features"], cwd=api, env=env, check=True)
+            # Each generated manifest describes the same crate. Build successive
+            # source revisions at one path with fresh mtimes so Cargo invalidates
+            # that crate while retaining compiled third-party dependencies.
+            api = workspace / "api"
+            shutil.copytree(trial / case / "api", api, copy_function=shutil.copyfile,
+                            ignore=shutil.ignore_patterns("target", ".env"))
+            try:
+                subprocess.run(["cargo", "test", "--locked", "--all-features"], cwd=api, env=env, check=True)
+                subprocess.run(["cargo", "build", "--locked", "--all-features"], cwd=api, env=env, check=True)
+            finally:
+                shutil.rmtree(api)
             if case == "reference":
                 shutil.copy2(built, previous)
                 continue
