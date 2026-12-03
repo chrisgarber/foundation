@@ -8,19 +8,11 @@ def integrate(app):
     replacements = {
         "auth.rs": [
             ("mod tests;", "pub(crate) mod social_fixture;\n#[cfg(test)]\nmod tests;"),
-            ("    pub async fn require_report_reader(&self, headers: &HeaderMap) -> Result<(), StatusCode> {",
-             "    async fn verified_claims(&self, headers: &HeaderMap) -> Result<Claims, StatusCode> {"),
-            ("        let authorized = if provider", """        Ok(claims)
-    }
-
-    pub async fn subject(&self, headers: &HeaderMap) -> Result<String, StatusCode> {
+            ("    pub(crate) async fn require(", """    pub async fn subject(&self, headers: &HeaderMap) -> Result<String, StatusCode> {
         Ok(self.verified_claims(headers).await?.sub)
     }
 
-    pub async fn require_report_reader(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
-        let claims = self.verified_claims(headers).await?;
-        let provider = PROVIDER.trim();
-        let authorized = if provider"""),
+    pub(crate) async fn require("""),
         ],
         "main.rs": [
             ("mod telemetry;", "mod social;\nmod telemetry;"),

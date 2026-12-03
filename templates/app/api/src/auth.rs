@@ -9,6 +9,9 @@ use tokio::sync::Mutex;
 
 const PROVIDER: &str = include_str!("../provider.txt");
 
+pub(crate) mod policy;
+use policy::Permission;
+
 #[cfg(test)]
 mod tests;
 
@@ -93,7 +96,7 @@ impl Verifier {
             .ok_or(StatusCode::UNAUTHORIZED)
     }
 
-    pub async fn require_report_reader(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
+    async fn verified_claims(&self, headers: &HeaderMap) -> Result<Claims, StatusCode> {
         let token = headers
             .get("authorization")
             .and_then(|v| v.to_str().ok())
@@ -128,14 +131,23 @@ impl Verifier {
         {
             return Err(StatusCode::UNAUTHORIZED);
         }
-        let authorized = if provider == "supabase" {
+        Ok(claims)
+    }
+
+    pub(crate) async fn require(
+        &self,
+        headers: &HeaderMap,
+        action: Permission,
+    ) -> Result<(), StatusCode> {
+        let claims = self.verified_claims(headers).await?;
+        let authorized = if PROVIDER.trim() == "supabase" {
             claims
                 .app_metadata
                 .roles
                 .iter()
-                .any(|role| role == "report-reader")
+                .any(|role| policy::role_grants(role, action))
         } else {
-            claims.permissions.iter().any(|p| p == "reports:read")
+            claims.permissions.iter().any(|p| p == action.claim())
         };
         if authorized {
             Ok(())

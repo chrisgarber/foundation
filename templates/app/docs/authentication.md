@@ -11,3 +11,5 @@ Run the public catalog first. Copy web/.env.example to web/.env.local and api/.e
 Set FEATURE_REPORTS=true on the server to enable GET /api/v1/reports/summary. Visit the app, sign in, then use the project-count action. A valid identity without the permission gets 403. A missing or invalid token gets 401 when verification is configured. A disabled flag gets 404. The example report counts a single public catalog. Before introducing tenant-private rows, carry the verified organization into the query and test cross-tenant isolation.
 
 Signing keys are cached for five minutes. Publish a new public key ahead of switching signers, and allow the overlap period during rotation. Provider role changes take effect as access tokens refresh. Plan shorter token lifetimes or session checks for revocation-sensitive operations.
+
+The report endpoint requires the `ReadReports` action. The local `report-reader` role template includes the report-viewing group. Provider-managed roles issue the corresponding `reports:read` permission. For new actions and groups, follow [Manage RBAC](../.agents/skills/manage-rbac/SKILL.md).

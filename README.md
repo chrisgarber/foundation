@@ -52,6 +52,8 @@ Start with the user story and the generated AGENTS.md. Each skill has a short en
 
 Before review or launch, use review-change for a panel focused on the changed risks. Its coordinator assigns security, domain/code, test, and PR-claim reviewers independent evidence to check, then resolves duplicate or conflicting findings. See the [skill directory](templates/app/.agents/skills) and [example-app evaluations](evals).
 
+As new features overlap, [keep-code-simple](templates/app/.agents/skills/keep-code-simple/SKILL.md) helps choose one owner for a business rule and a consistency guarantee proportionate to its consequences. Use [manage-rbac](templates/app/.agents/skills/manage-rbac/SKILL.md) for action permissions and role templates, and [manage-migrations](templates/app/.agents/skills/manage-migrations/SKILL.md) for upgrades, compatibility windows and one-way doors. [Audit the resulting app](templates/app/.agents/skills/audit-standards/SKILL.md) using the same rubric as the [Luna calibration exercise](evals/standards).
+
 | When working on… | Start with the matching skill |
 | --- | --- |
 | A screen, input flow, or reusable view | [Design a frontend](templates/app/.agents/skills/design-frontend/SKILL.md), [Develop in React](templates/app/.agents/skills/develop-react/SKILL.md), [Test in Storybook](templates/app/.agents/skills/test-storybook/SKILL.md) |

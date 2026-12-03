@@ -1,4 +1,5 @@
 use crate::{
+    auth::policy::Permission,
     catalog::repository,
     problem::{ApiError, Problem, ProblemCode},
     App,
@@ -20,7 +21,7 @@ pub struct Report {
 #[utoipa::path(get, path = "/api/v1/reports/summary", security(("bearer" = [])), responses(
     (status = 200, body = Report),
     (status = 401, description = "Access token required", body = Problem, content_type = "application/problem+json"),
-    (status = 403, description = "Report reader role required", body = Problem, content_type = "application/problem+json"),
+    (status = 403, description = "Report read permission required", body = Problem, content_type = "application/problem+json"),
     (status = 404, description = "Feature disabled", body = Problem, content_type = "application/problem+json"),
     (status = 503, description = "Auth or database unavailable", body = Problem, content_type = "application/problem+json")
 ))]
@@ -44,7 +45,7 @@ pub(crate) async fn report(
                 "identity verifier is not configured",
             )
         })?
-        .require_report_reader(&headers)
+        .require(&headers, Permission::ReadReports)
         .await
         .map_err(ApiError::report_auth)?;
     let project_count = repository::count_projects(&app.db)

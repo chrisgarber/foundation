@@ -1,0 +1,165 @@
+--- a/api/src/auth/policy.rs
++++ b/api/src/auth/policy.rs
+@@ -17,7 +17,7 @@
+ 
+ pub(super) fn role_grants(role: &str, action: Permission) -> bool {
+     let groups: &[&[Permission]] = match role {
+-        "report-reader" => &[REPORT_VIEWING],
++        "report-reader" | "report-auditor" => &[REPORT_VIEWING],
+         _ => &[],
+     };
+     groups.iter().any(|group| group.contains(&action))
+--- a/api/src/auth/tests.rs
++++ b/api/src/auth/tests.rs
+@@ -58,7 +58,7 @@
+     );
+     // Unknown roles, unrelated grants and user-editable metadata cannot authorize this action.
+     claims["app_metadata"] = json!({"roles":["unknown"]});
+-    claims["user_metadata"] = json!({"roles":["report-reader"]});
++    claims["user_metadata"] = json!({"roles":["report-reader","report-auditor"]});
+     claims["permissions"] = json!(["reports:export"]);
+     assert_eq!(
+         verifier
+@@ -68,6 +68,13 @@
+     );
+     if provider == "supabase" {
+         claims["app_metadata"] = json!({"roles":["report-reader"]});
++        assert_eq!(
++            verifier
++                .require(&request(&claims), Permission::ReadReports)
++                .await,
++            Ok(())
++        );
++        claims["app_metadata"] = json!({"roles":["report-auditor"]});
+     } else {
+         claims["permissions"] = json!(["reports:read"]);
+     }
+--- a/api/src/migrations.rs
++++ b/api/src/migrations.rs
+@@ -5,7 +5,7 @@
+ #[async_trait::async_trait]
+ impl MigratorTrait for Migrator {
+     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+-        vec![Box::new(CreateProjects)]
++        vec![Box::new(CreateProjects), Box::new(AddProjectAnnotation)]
+     }
+ }
+ 
+@@ -58,3 +58,26 @@
+             .await
+     }
+ }
++
++struct AddProjectAnnotation;
++
++impl sea_orm_migration::MigrationName for AddProjectAnnotation {
++    fn name(&self) -> &str {
++        "m0002_add_project_annotation"
++    }
++}
++
++#[async_trait::async_trait]
++impl MigrationTrait for AddProjectAnnotation {
++    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
++        use sea_orm::sea_query::{Alias, ColumnDef, Table};
++        manager
++            .alter_table(
++                Table::alter()
++                    .table(Alias::new("projects"))
++                    .add_column(ColumnDef::new(Alias::new("annotation")).text().null())
++                    .to_owned(),
++            )
++            .await
++    }
++}
+--- a/api/src/tests.rs
++++ b/api/src/tests.rs
+@@ -110,3 +110,59 @@
+         }
+     }
+ }
++
++#[tokio::test]
++async fn upgrade_preserves_projects_and_keeps_annotations_private() {
++    let db = Database::connect("sqlite::memory:").await.unwrap();
++    Migrator::up(&db, Some(1)).await.unwrap();
++    db.execute_unprepared("INSERT INTO projects (name) VALUES ('Existing')")
++        .await
++        .unwrap();
++    Migrator::up(&db, None).await.unwrap();
++    let sql = |query| Statement::from_string(db.get_database_backend(), query);
++    let row = db
++        .query_one(sql(
++            "SELECT annotation FROM projects WHERE name = 'Existing'",
++        ))
++        .await
++        .unwrap()
++        .unwrap();
++    assert_eq!(
++        row.try_get::<Option<String>>("", "annotation").unwrap(),
++        None
++    );
++    db.execute_unprepared(
++        "UPDATE projects SET annotation = 'Internal only' WHERE name = 'Existing'",
++    )
++    .await
++    .unwrap();
++    db.execute_unprepared("INSERT INTO projects (name) VALUES ('After upgrade')")
++        .await
++        .unwrap();
++    Migrator::up(&db, None).await.unwrap();
++    let row = db
++        .query_one(sql(
++            "SELECT annotation FROM projects WHERE name = 'Existing'",
++        ))
++        .await
++        .unwrap()
++        .unwrap();
++    assert_eq!(
++        row.try_get::<String>("", "annotation").unwrap(),
++        "Internal only"
++    );
++    let response = router(app(db, false))
++        .oneshot(
++            Request::get("/api/v1/projects?after=1")
++                .body(Body::empty())
++                .unwrap(),
++        )
++        .await
++        .unwrap();
++    assert_eq!(response.status(), StatusCode::OK);
++    let body = to_bytes(response.into_body(), 4096).await.unwrap();
++    assert_eq!(
++        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
++        serde_json::json!([{"id":2,"name":"Existing"},{"id":3,"name":"After upgrade"}])
++    );
++}
+--- a/docs/authentication.md
++++ b/docs/authentication.md
+@@ -5,11 +5,11 @@
+ | Provider | Browser setup | Server identity and access |
+ | --- | --- | --- |
+ | Auth0 | Create a Single Page Application and a custom API. Set the tenant domain, SPA client ID and API identifier. | Select RS256, set issuer including its trailing slash, tenant JWKS URL and API audience. Enable API RBAC and inclusion of permissions in access tokens. Assign reports:read through a report reader role. [Auth0 validation](https://auth0.com/docs/secure/tokens/access-tokens/validate-access-tokens) |
+-| Supabase | Enable the GitHub OAuth provider in the project, register Supabase's callback with GitHub, and allow the web redirect URL. Set project URL and publishable key. | Configure an asymmetric RS256 or ES256 signing key and the project issuer, JWKS and authenticated audience. Assign app_metadata.roles containing report-reader through trusted administration. Users can edit user_metadata, so the API reads only app_metadata. [Supabase JWTs](https://supabase.com/docs/guides/auth/jwts) |
++| Supabase | Enable the GitHub OAuth provider in the project, register Supabase's callback with GitHub, and allow the web redirect URL. Set project URL and publishable key. | Configure an asymmetric RS256 or ES256 signing key and the project issuer, JWKS and authenticated audience. Assign `report-reader` or `report-auditor` in `app_metadata.roles` through trusted administration. Users can edit user_metadata, so the API reads only app_metadata. [Supabase JWTs](https://supabase.com/docs/guides/auth/jwts) |
+ | WorkOS | Enable client-only AuthKit for the application. Set client ID, sign-in redirect and allowed web origins. Configure the custom authentication API hostname for the production session domain. | Read issuer and jwks_uri from the application's OpenID configuration. Set AUTH_TARGET to the application's client ID. The starter accepts standard AuthKit session tokens bound by client_id. If using a custom audience template, add explicit audience validation for that contract first. Assign reports:read to a role in the selected organization. [WorkOS sessions](https://workos.com/docs/authkit/sessions) · [React SDK](https://workos.com/docs/sdks/authkit-react) |
+ 
+ Set FEATURE_REPORTS=true on the server to enable GET /api/v1/reports/summary. Visit the app, sign in, then use the project-count action. A valid identity without the permission gets 403. A missing or invalid token gets 401 when verification is configured. A disabled flag gets 404. The example report counts a single public catalog. Before introducing tenant-private rows, carry the verified organization into the query and test cross-tenant isolation.
+ 
+ Signing keys are cached for five minutes. Publish a new public key ahead of switching signers, and allow the overlap period during rotation. Provider role changes take effect as access tokens refresh. Plan shorter token lifetimes or session checks for revocation-sensitive operations.
+ 
+-The report endpoint requires the `ReadReports` action. The local `report-reader` role template includes the report-viewing group. Provider-managed roles issue the corresponding `reports:read` permission. For new actions and groups, follow [Manage RBAC](../.agents/skills/manage-rbac/SKILL.md).
++The report endpoint requires the `ReadReports` action. Both local role templates, `report-reader` and `report-auditor`, include the report-viewing group. Provider-managed roles issue the corresponding `reports:read` permission. For new actions and groups, follow [Manage RBAC](../.agents/skills/manage-rbac/SKILL.md).
+--- a/docs/domain.md
++++ b/docs/domain.md
+@@ -6,8 +6,8 @@
+ 
+ | Capability | Relationship and authority | Implementation |
+ | --- | --- | --- |
+-| Public catalog | A project has one stable identifier and one display name. A page represents an ordered slice of projects after a cursor. | [Catalog repository](../api/src/catalog/repository.rs), [catalog query](../web/src/catalog/queries.ts) |
+-| Reporting | A report projects facts from the catalog. The API checks access and the feature flag before reading report data. | [Report handler](../api/src/reports.rs) |
++| Public catalog | A project exposes its stable identifier and display name. Its optional text annotation is reserved for internal use. A page represents an ordered slice of projects after a cursor. | [Catalog repository](../api/src/catalog/repository.rs), [upgrade and public read tests](../api/src/tests.rs) |
++| Reporting | Report readers and auditors may view the count for the public catalog when reporting is enabled. Each request reads the current count, which can change as soon as another project is added or removed. | [Report handler](../api/src/reports.rs), [role grants](../api/src/auth/policy.rs), [token tests](../api/src/auth/tests.rs) |
+ 
+ ## Product decisions
+ 

@@ -75,15 +75,16 @@ def fixture_container(stack, run_id, image, internal_port, *options):
 
 
 @contextmanager
-def running_api(binary, directory, database_url, cache=None):
+def running_api(binary, directory, database_url, cache=None, *, migrate=True):
     port = free_port()
     # Keep platform loader variables. Pin application settings, including auth, so a
     # shell or parent .env cannot redirect this fixture to another database or service.
     env = {**os.environ, "DATABASE_URL": database_url, "BIND_ADDR": f"127.0.0.1:{port}",
            "FEATURE_REPORTS": "false", "AUTH_ISSUER": "", "AUTH_TARGET": "", "AUTH_JWKS_URL": "",
            "CACHE_ENABLED": "false", **(cache or {})}
-    subprocess.run([binary, "migrate"], env=env, cwd=directory, check=True, timeout=30,
-                   stdout=subprocess.DEVNULL)
+    if migrate:
+        subprocess.run([binary, "migrate"], env=env, cwd=directory, check=True, timeout=30,
+                       stdout=subprocess.DEVNULL)
     with (directory / "api.log").open("wb") as log:
         process = subprocess.Popen([binary], env=env, cwd=directory, stdout=log, stderr=log)
         try:

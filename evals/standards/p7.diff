@@ -1,0 +1,22 @@
+--- a/api/src/auth/policy.rs
++++ b/api/src/auth/policy.rs
+@@ -16,6 +16,9 @@
+ const REPORT_VIEWING: &[Permission] = &[Permission::ReadReports];
+ 
+ pub(super) fn role_grants(role: &str, action: Permission) -> bool {
++    if role == "report-auditor" {
++        return action == Permission::ReadReports;
++    }
+     let groups: &[&[Permission]] = match role {
+         "report-reader" => &[REPORT_VIEWING],
+         _ => &[],
+--- a/api/src/migrations.rs
++++ b/api/src/migrations.rs
+@@ -34,6 +34,7 @@
+                             .primary_key(),
+                     )
+                     .col(ColumnDef::new(name.clone()).string().not_null())
++                    .col(ColumnDef::new(Alias::new("annotation")).text().null())
+                     .to_owned(),
+             )
+             .await?;

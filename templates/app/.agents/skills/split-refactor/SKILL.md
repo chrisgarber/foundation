@@ -7,6 +7,8 @@ Worked example — [Extract pagination while clients keep shipping](references/e
 
 # Split a refactor
 
+When features have grown apart, identify the decision that should have one owner. Check where callers actually differ, choose a narrow interface, then move one caller at a time. Retire the other implementation when its last caller moves. The [simplicity skill](../keep-code-simple/SKILL.md) helps decide whether sharing the rule pays for the dependency.
+
 Name the outcome a caller can observe. For the catalog repository this might include stable ID order, the exclusive cursor, response shape, error mapping and cache eligibility. For a React extraction it might be preserved pagination and cancellation when switching views. Inventory actual callers, including previous deployed clients and feature-gated code. Capture an ordinary case and a boundary case through the public entry point before changing the implementation. [Fowler on refactoring](https://refactoring.com/)
 
 Choose the smallest step that can compile, run and be reviewed independently. For example, move the catalog query behind a private module while keeping its existing interface, migrate its callers, then narrow visibility after the last caller moves. One local extraction may fit in one change. Keep intentional behavior changes separately identifiable so the comparison has a clear expected result.

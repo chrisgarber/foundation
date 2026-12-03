@@ -1,5 +1,7 @@
 # Testing the skills on generated apps
 
+The [standards audit trial](standards) uses independent Luna judges to assess an agent-built feature and a calibration case, then checks the upgrade on a populated database.
+
 For a maintenance trial at hundreds of thousands of lines, use the [full Grafana workspace](large). It includes a measured source inventory, paired task and native upstream test harness.
 
 Start with the [fresh-repository interview](discovery) to study the questions an agent asks a product owner. Use the [microblog lab](microblog) to test an agent's ability to find and change behavior spread across domains, storage, the API contract and a routed frontend.

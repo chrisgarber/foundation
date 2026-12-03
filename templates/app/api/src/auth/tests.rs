@@ -45,11 +45,25 @@ async fn validates_signed_tokens_and_role_assignments() {
         headers
     };
     assert_eq!(
-        verifier.require_report_reader(&HeaderMap::new()).await,
+        verifier
+            .require(&HeaderMap::new(), Permission::ReadReports)
+            .await,
         Err(StatusCode::UNAUTHORIZED)
     );
     assert_eq!(
-        verifier.require_report_reader(&request(&claims)).await,
+        verifier
+            .require(&request(&claims), Permission::ReadReports)
+            .await,
+        Err(StatusCode::FORBIDDEN)
+    );
+    // Unknown roles, unrelated grants and user-editable metadata cannot authorize this action.
+    claims["app_metadata"] = json!({"roles":["unknown"]});
+    claims["user_metadata"] = json!({"roles":["report-reader"]});
+    claims["permissions"] = json!(["reports:export"]);
+    assert_eq!(
+        verifier
+            .require(&request(&claims), Permission::ReadReports)
+            .await,
         Err(StatusCode::FORBIDDEN)
     );
     if provider == "supabase" {
@@ -58,7 +72,9 @@ async fn validates_signed_tokens_and_role_assignments() {
         claims["permissions"] = json!(["reports:read"]);
     }
     assert_eq!(
-        verifier.require_report_reader(&request(&claims)).await,
+        verifier
+            .require(&request(&claims), Permission::ReadReports)
+            .await,
         Ok(())
     );
     for (field, invalid) in [
@@ -70,7 +86,7 @@ async fn validates_signed_tokens_and_role_assignments() {
         invalid_claims[field] = invalid;
         assert_eq!(
             verifier
-                .require_report_reader(&request(&invalid_claims))
+                .require(&request(&invalid_claims), Permission::ReadReports)
                 .await,
             Err(StatusCode::UNAUTHORIZED)
         );

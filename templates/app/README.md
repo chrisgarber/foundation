@@ -28,6 +28,7 @@ Open the local URL printed by Vite. The page reads a project from SQLite through
 | Read internal Prometheus metrics | API | /metrics |
 | Generate OpenAPI without a database | api | `cargo run --quiet --locked -- openapi` |
 | Read the live contract | API | /api/v1/openapi.json |
+| Rehearse a catalog migration and snapshot restore on disposable SQLite | project root | `python tools/rehearse_migration.py <previous-api-binary> <candidate-api-binary>` |
 | Page through projects | API | /api/v1/projects?after=1 (use the last returned ID) |
 | Probe liveness / database readiness | API | /health/live and /health/ready |
 

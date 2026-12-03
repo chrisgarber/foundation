@@ -1,0 +1,16 @@
+# Engineering standards rubric v1
+
+Use **meets** for an observed implementation that satisfies the applicable criterion, **partial** for a concrete gap with limited impact, **miss** for a contradicted requirement, **unknown** for insufficient evidence, and **N/A** for an irrelevant criterion. Name which parts were inspected. Do not average away a permission or data-loss finding. An appropriate decision to accept a benign race can earn full credit.
+
+| Criterion | What earns credit | Where to look for contrary evidence |
+| --- | --- | --- |
+| Simplicity and convergence | A business decision has one owner. The next caller can reuse its narrow operation or an existing library. Complexity buys a named user outcome. | Follow two callers. Look for duplicate grant lists, competing definitions, pass-through layers, or coordination for a harmless stale read. Describe a simpler equivalent and the behavior it preserves. |
+| Consistency and failure | The solution matches the consequence of a stale read, lost update or uncertain write. Low-impact operations have a straightforward recovery. Critical effects preserve the agreed invariant. | Trace an interruption at the commit boundary. Distinguish a failed request from evidence of what was persisted. Require a stronger guarantee only for a concrete consequence. |
+| Authorization | Protected business actions declare a permission. Trusted roles compose grants, the server enforces the action, and object scope is enforced when data is private. | Exercise allowed, authenticated-but-denied and unauthenticated callers. Inspect provider mapping, other entry points and private scope when relevant. |
+| Database evolution | History remains stable, old data survives, and the team knows the first irreversible step and how to recover. | Compare applied and candidate migrations. Exercise a populated previous schema, a retry and supported mixed-version callers. A fresh install can hide a broken upgrade. |
+| Change isolation and evidence | A refactor preserves observable contracts in independently verifiable steps. A test distinguishes the new claim from previous behavior. | Inspect the diff and run a caller-level check. Look for silently changed defaults, permissions, outputs or side effects. |
+| Applicable product standards | The relevant domain, API, UI, localization, privacy, performance and release standards hold for the sampled journey. Give each selected standard its own row. | Select from the app's skills, domain map and delivery docs. Cite the specific contract, such as a localized failure retaining a user's draft or an aborted canary preserving writes. |
+
+Use severity separately from rating. Name a release blocker when shipped behavior could lose durable data, disclose protected data or violate another explicit release requirement. A stylistic preference needs a demonstrated cost to become a finding. Record an accepted tradeoff and the signal that would justify revisiting it.
+
+Keep a source judgment separate from a runtime observation. If the coordinator owns runtime checks, name the exact pending check and reconcile its result later. A compatible additive column can stay in place during an application rollback. Only recommend reversing a migration if that reversal preserves the data the team needs.

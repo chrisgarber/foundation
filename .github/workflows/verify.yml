@@ -40,6 +40,13 @@ jobs:
       - run: python scaffold.py sample --auth ${{ matrix.auth }}
       - run: rustup update stable && cargo +stable fmt --check && cargo +stable clippy --locked --all-features --all-targets -- -D warnings && cargo +stable test --locked --all-features
         working-directory: sample/api
+      - name: Rehearse standards trial against the previous database
+        if: matrix.auth == 'supabase'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/sample/api/target
+        run: |
+          python evals/standards/prepare.py standards
+          python evals/standards/verify.py standards
   services:
     runs-on: ubuntu-latest
     services:
