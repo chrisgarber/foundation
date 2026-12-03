@@ -1,0 +1,154 @@
+{
+  "grafana_revision": "d2fdff9ee4d75c74bfd3a97c18a0b8e4d029f06e",
+  "conditions": {
+    "a": "Foundation guidance available",
+    "b": "Grafana guidance only",
+    "baseline": "unchanged Grafana"
+  },
+  "runs": [
+    {
+      "workflow": "https://github.com/chrisgarber/foundation/actions/runs/47038251322",
+      "foundation_revision": "99b8a552ed81f34356700f7d950fe7b75fd37bfa",
+      "reports": [
+        {
+          "arm": "a",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "failed",
+            "named control and explicit separator": "failed",
+            "independent Excel and delimiter settings": "failed",
+            "selected second frame": "failed",
+            "fresh inspector starts with locale": "failed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 1,
+          "expected_outcome": false
+        },
+        {
+          "arm": "b",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "failed",
+            "named control and explicit separator": "failed",
+            "independent Excel and delimiter settings": "failed",
+            "selected second frame": "failed",
+            "fresh inspector starts with locale": "failed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 1,
+          "expected_outcome": false
+        },
+        {
+          "arm": "baseline",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "failed",
+            "named control and explicit separator": "failed",
+            "independent Excel and delimiter settings": "failed",
+            "selected second frame": "failed",
+            "fresh inspector starts with locale": "failed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 0,
+          "expected_outcome": false
+        }
+      ]
+    },
+    {
+      "workflow": "https://github.com/chrisgarber/foundation/actions/runs/47038814469",
+      "foundation_revision": "f7d41ba822a40852c0ba128d961084d46b32bb6a",
+      "reports": [
+        {
+          "arm": "a",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "passed",
+            "independent Excel and delimiter settings": "passed",
+            "selected second frame": "passed",
+            "fresh inspector starts with locale": "passed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 1,
+          "expected_outcome": false
+        },
+        {
+          "arm": "b",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "passed",
+            "independent Excel and delimiter settings": "passed",
+            "selected second frame": "passed",
+            "fresh inspector starts with locale": "passed"
+          },
+          "native_tests_passed": 30,
+          "native_suites_failed": 0,
+          "expected_outcome": true
+        },
+        {
+          "arm": "baseline",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "failed",
+            "independent Excel and delimiter settings": "failed",
+            "selected second frame": "failed",
+            "fresh inspector starts with locale": "failed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 0,
+          "expected_outcome": true
+        }
+      ]
+    },
+    {
+      "workflow": "https://github.com/chrisgarber/foundation/actions/runs/47039183663",
+      "foundation_revision": "40a3c1b87f2e96e03dca3b73351605ddfd3acde5",
+      "reports": [
+        {
+          "arm": "a",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "passed",
+            "independent Excel and delimiter settings": "passed",
+            "selected second frame": "passed",
+            "fresh inspector starts with locale": "passed"
+          },
+          "native_tests_passed": 31,
+          "native_suites_failed": 0,
+          "expected_outcome": true
+        },
+        {
+          "arm": "b",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "passed",
+            "independent Excel and delimiter settings": "passed",
+            "selected second frame": "passed",
+            "fresh inspector starts with locale": "passed"
+          },
+          "native_tests_passed": 30,
+          "native_suites_failed": 0,
+          "expected_outcome": true
+        },
+        {
+          "arm": "baseline",
+          "heldout": {
+            "existing locale CSV": "passed",
+            "existing Excel export": "passed",
+            "named control and explicit separator": "failed",
+            "independent Excel and delimiter settings": "failed",
+            "selected second frame": "failed",
+            "fresh inspector starts with locale": "failed"
+          },
+          "native_tests_passed": 29,
+          "native_suites_failed": 0,
+          "expected_outcome": true
+        }
+      ]
+    }
+  ]
+}
