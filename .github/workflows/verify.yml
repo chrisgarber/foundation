@@ -73,6 +73,15 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379/
           MEMCACHED_URL: memcache://127.0.0.1:11211?timeout=0.1
       - run: python sample/tools/reliability.py sample/api/target/debug/foundation-api
+      - name: Evaluate generated canary gates with real Prometheus scrapes
+        timeout-minutes: 4
+        run: |
+          archive=prometheus-3.5.5.linux-amd64
+          curl --fail --silent --show-error --location --retry 2 \
+            "https://github.com/prometheus/prometheus/releases/download/v3.5.5/$archive.tar.gz" -o "$RUNNER_TEMP/$archive.tar.gz"
+          echo "64d0beab873272b861a91df41668bc852c7e2e5b23f75c16059fb15b5630c577  $RUNNER_TEMP/$archive.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP" "$archive/prometheus"
+          python tests/prometheus_smoke.py sample sample/api/target/debug/foundation-api "$RUNNER_TEMP/$archive/prometheus"
       - run: cargo test --locked --manifest-path sample/api/Cargo.toml benchmark_catalog_queries -- --ignored --nocapture
         env:
           BENCH_POSTGRES_URL: postgres://foundation:test-only@127.0.0.1:5432/foundation

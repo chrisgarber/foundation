@@ -33,8 +33,17 @@ def assess(endpoint, namespace, revision, at):
     requests = f"foundation_http_requests_total{{{selector}}}"
     failures = f'foundation_http_requests_total{{{selector},status_class="5xx"}}'
     latency = f"foundation_http_request_duration_seconds_bucket{{{selector}}}"
+    # Every discovered replica must contribute current counters and usable rates.
+    # A successful scrape can contain none of the metrics from our middleware.
+    classes = f'foundation_http_requests_total{{{selector},status_class=~"2xx|4xx|5xx"}}'
+    buckets = f'foundation_http_request_duration_seconds_bucket{{{selector},le=~"0[.]3|[+]Inf"}}'
+    def coverage(series, required):
+        return f"(count by (instance) (rate({series}[2m]) and {series}) == {required})"
+
+    reporting = f"({coverage(classes, 3)} and on (instance) {coverage(buckets, 2)})"
     expressions = {
         "targets_up": f"min(up{{{pods}}})",
+        "missing_targets": f"count(up{{{pods}}} unless on (instance) {reporting}) or vector(0)",
         "scrape_age_s": f"max(time() - timestamp({requests}))",
         "requests": f"sum(increase({requests}[2m]))",
         "errors": f"sum(increase({failures}[2m]))",
@@ -42,7 +51,8 @@ def assess(endpoint, namespace, revision, at):
     }
     values = {name: sample(endpoint, expr, at) for name, expr in expressions.items()}
     print(json.dumps({"revision": revision, **values}), flush=True)
-    return (values["targets_up"] == 1 and values["scrape_age_s"] <= 45 and values["requests"] >= 100
+    return (values["targets_up"] == 1 and values["missing_targets"] == 0
+            and values["scrape_age_s"] <= 45 and values["requests"] >= 100
             and values["errors"] <= 0.01 * values["requests"] and values["p95_s"] <= 0.30)
 
 

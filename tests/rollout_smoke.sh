@@ -9,6 +9,7 @@ cleanup() {
   local result=$?
   if (( result != 0 )) && kubectl cluster-info >/dev/null 2>&1; then
     kubectl get pods,jobs,rollouts,analysisruns -o wide || true
+    kubectl get rollout foundation -o yaml || true
     kubectl get events --sort-by=.metadata.creationTimestamp | tail -40 || true
   fi
   kind delete cluster --name "$cluster"

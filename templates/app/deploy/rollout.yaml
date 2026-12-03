@@ -1,6 +1,8 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
-metadata: {name: foundation}
+metadata:
+  name: foundation
+  annotations: {foundation.promotion: "__PROMOTION_ID__"}
 spec:
   replicas: 4
   revisionHistoryLimit: 3

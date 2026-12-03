@@ -16,6 +16,8 @@ class Prometheus(BaseHTTPRequestHandler):
         query = args["query"][0]
         if "min(up" in query:
             value = 1
+        elif "unless on (instance)" in query:
+            value = 0
         elif "timestamp(" in query:
             value = 5
         elif "histogram_quantile" in query:

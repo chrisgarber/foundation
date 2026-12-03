@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+import uuid
 
 HERE = Path(__file__).resolve().parent
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}")
@@ -32,14 +33,16 @@ def get_rollout(kube):
     return json.loads(raw) if raw.strip() else None
 
 
-def wait_for_release(kube, generation, sha, timeout=1200, interval=5):
+def wait_for_release(kube, promotion, sha, timeout=1200, interval=5):
     deadline = time.monotonic() + timeout
     while True:
         rollout = get_rollout(kube)
-        if not rollout or rollout["metadata"]["generation"] != generation or (
+        if not rollout or rollout["metadata"].get("annotations", {}).get("foundation.promotion") != promotion or (
             rollout["spec"]["template"]["metadata"]["annotations"]["foundation.release"] != sha
         ):
             raise RuntimeError("Another release replaced the observed revision")
+        # Argo's typed revision update can default the spec and advance its generation.
+        generation = rollout["metadata"]["generation"]
         status = rollout.get("status", {})
         if str(status.get("observedGeneration")) == str(generation):
             phase = status.get("phase")
@@ -49,6 +52,8 @@ def wait_for_release(kube, generation, sha, timeout=1200, interval=5):
                 raise RuntimeError("Argo rejected the release. Inspect the Rollout and AnalysisRun")
         if time.monotonic() >= deadline:
             operations = [{"op": "test", "path": "/metadata/generation", "value": generation},
+                          {"op": "test", "path": "/metadata/resourceVersion", "value": rollout["metadata"]["resourceVersion"]},
+                          {"op": "test", "path": "/metadata/annotations/foundation.promotion", "value": promotion},
                           {"op": "test", "path": "/spec/template/metadata/annotations/foundation.release", "value": sha},
                           {"op": "add", "path": "/status/abort", "value": True}]
             kube("patch", "rollout", "foundation", "--subresource=status", "--type=json", "-p", json.dumps(operations))
@@ -64,8 +69,9 @@ def deploy(kube, values, bootstrap):
     job = kube("create", "-f", "-", "-o", "name", manifest=render("migration.yaml", values)).strip()
     print("Waiting for", job, flush=True)
     kube("wait", "--for=condition=complete", "--timeout=310s", job)
-    rollout = json.loads(kube("apply", "-f", "-", "-o", "json", manifest=render("rollout.yaml", values)))
-    wait_for_release(kube, rollout["metadata"]["generation"], values["RELEASE_SHA"])
+    promotion = uuid.uuid4().hex
+    kube("apply", "-f", "-", manifest=render("rollout.yaml", {**values, "PROMOTION_ID": promotion}))
+    wait_for_release(kube, promotion, values["RELEASE_SHA"])
 
 
 if __name__ == "__main__":

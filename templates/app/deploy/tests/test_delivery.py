@@ -16,7 +16,7 @@ import release
 
 class MetricGateTests(unittest.TestCase):
     def setUp(self):
-        self.samples = {"min(up": 1, "max(time": 8, "sum(increase": 200,
+        self.samples = {"min(up": 1, "unless on (instance)": 0, "max(time": 8, "sum(increase": 200,
                         'status_class="5xx"': 1, "histogram_quantile": 0.15}
         self.mode = "normal"
         self.queries = []
@@ -63,13 +63,13 @@ class MetricGateTests(unittest.TestCase):
         result = self.assess()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["errors"], 1)
-        self.assertEqual(len(self.queries), 5)
+        self.assertEqual(len(self.queries), 6)
         for query in self.queries:
             self.assertIn('namespace="production",rollout_hash="abc123"', query)
 
     def test_regressions_and_insufficient_evidence_fail_the_job(self):
         for key, value in (('status_class="5xx"', 3), ("histogram_quantile", .31),
-                           ("sum(increase", 99), ("min(up", 0), ("max(time", 46),
+                           ("sum(increase", 99), ("min(up", 0), ("unless on (instance)", 1), ("max(time", 46),
                            ("histogram_quantile", "NaN")):
             with self.subTest(key=key), patch.dict(self.samples, {key: value}):
                 self.assertNotEqual(self.assess().returncode, 0)
@@ -80,36 +80,40 @@ class MetricGateTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     sha = "a" * 40
+    promotion = "abc123"
 
-    def rollout(self, generation=2, **status):
-        return json.dumps({"metadata": {"generation": generation},
-                           "spec": {"template": {"metadata": {"annotations": {"foundation.release": self.sha}}}},
+    def rollout(self, generation=2, promotion=promotion, sha=sha, **status):
+        return json.dumps({"metadata": {"generation": generation, "resourceVersion": "24",
+                                        "annotations": {"foundation.promotion": promotion}},
+                           "spec": {"template": {"metadata": {"annotations": {"foundation.release": sha}}}},
                            "status": status})
 
     def test_observes_its_own_promotion(self):
         kube = Mock(side_effect=[
             self.rollout(observedGeneration="1", phase="Healthy", stableRS="old", currentPodHash="old"),
-            self.rollout(observedGeneration="2", phase="Progressing", stableRS="old", currentPodHash="new"),
-            self.rollout(observedGeneration="2", phase="Healthy", stableRS="new", currentPodHash="new"),
+            self.rollout(generation=3, observedGeneration="2", phase="Healthy", stableRS="old", currentPodHash="old"),
+            self.rollout(generation=3, observedGeneration="3", phase="Healthy", stableRS="new", currentPodHash="new"),
         ])
-        release.wait_for_release(kube, 2, self.sha, interval=0)
+        release.wait_for_release(kube, self.promotion, self.sha, interval=0)
         self.assertEqual(kube.call_count, 3)
 
     def test_reports_controller_abort_and_never_mutates_a_successor(self):
         for result in (self.rollout(observedGeneration="2", phase="Degraded", abort=True),
-                       self.rollout(generation=3)):
+                       self.rollout(promotion="successor"), self.rollout(sha="b" * 40)):
             kube = Mock(return_value=result)
             with self.assertRaises(RuntimeError):
-                release.wait_for_release(kube, 2, self.sha, timeout=0)
+                release.wait_for_release(kube, self.promotion, self.sha, timeout=0)
             self.assertEqual(kube.call_count, 1)
 
     def test_deadline_aborts_own_candidate(self):
         kube = Mock(return_value=self.rollout(observedGeneration="2", phase="Progressing"))
         with self.assertRaisesRegex(RuntimeError, "abort"):
-            release.wait_for_release(kube, 2, self.sha, timeout=0)
+            release.wait_for_release(kube, self.promotion, self.sha, timeout=0)
         self.assertEqual(kube.call_args.args[:5], ("patch", "rollout", "foundation", "--subresource=status", "--type=json"))
         patch_ops = json.loads(kube.call_args.args[-1])
         self.assertEqual(patch_ops[0], {"op": "test", "path": "/metadata/generation", "value": 2})
+        self.assertIn({"op": "test", "path": "/metadata/annotations/foundation.promotion", "value": self.promotion}, patch_ops)
+        self.assertIn({"op": "test", "path": "/metadata/resourceVersion", "value": "24"}, patch_ops)
         self.assertEqual(patch_ops[-1], {"op": "add", "path": "/status/abort", "value": True})
 
     def test_failed_migration_keeps_current_release(self):
