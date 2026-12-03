@@ -1,0 +1,186 @@
+diff --git a/public/app/features/inspector/InspectDataOptions.tsx b/public/app/features/inspector/InspectDataOptions.tsx
+index ec8c246d..907a39c9 100644
+--- a/public/app/features/inspector/InspectDataOptions.tsx
++++ b/public/app/features/inspector/InspectDataOptions.tsx
+@@ -15,8 +15,10 @@ interface Props {
+   transformationOptions: Array<SelectableValue<DataTransformerID>>;
+   selectedDataFrame: number | DataTransformerID;
+   downloadForExcel: boolean;
++  useSemicolonDelimiter: boolean;
+   onDataFrameChange: (item: SelectableValue<DataTransformerID | number>) => void;
+   toggleDownloadForExcel: () => void;
++  toggleSemicolonDelimiter: () => void;
+   data?: DataFrame[];
+   hasTransformations?: boolean;
+   formattedDataDescription?: string;
+@@ -37,8 +39,11 @@ export const InspectDataOptions = ({
+   onDataFrameChange,
+   downloadForExcel,
+   toggleDownloadForExcel,
++  useSemicolonDelimiter,
++  toggleSemicolonDelimiter,
+ }: Props) => {
+   const styles = useStyles2(getPanelInspectorStyles2);
++  const semicolonSwitchId = React.useId();
+ 
+   let dataSelect = dataFrames;
+   if (selectedDataFrame === DataTransformerID.joinByField) {
+@@ -155,6 +160,9 @@ export const InspectDataOptions = ({
+               >
+                 <Switch id="excel-toggle" value={downloadForExcel} onChange={toggleDownloadForExcel} />
+               </Field>
++              <Field label={t('dashboard.inspect-data.semicolon-delimiter-label', 'Use semicolon delimiter')}>
++                <Switch id={semicolonSwitchId} value={useSemicolonDelimiter} onChange={toggleSemicolonDelimiter} />
++              </Field>
+             </HorizontalGroup>
+           </VerticalGroup>
+         </div>
+diff --git a/public/app/features/inspector/InspectDataTab.test.tsx b/public/app/features/inspector/InspectDataTab.test.tsx
+index 3e7340d6..e98c1c3b 100644
+--- a/public/app/features/inspector/InspectDataTab.test.tsx
++++ b/public/app/features/inspector/InspectDataTab.test.tsx
+@@ -1,5 +1,6 @@
+ import { render, screen } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
++import saveAs from 'file-saver';
+ import { ComponentProps } from 'react';
+ import { Props } from 'react-virtualized-auto-sizer';
+ 
+@@ -8,6 +9,8 @@ import { config } from '@grafana/runtime';
+ 
+ import { InspectDataTab } from './InspectDataTab';
+ 
++jest.mock('file-saver', () => jest.fn());
++
+ jest.mock('react-virtualized-auto-sizer', () => {
+   return ({ children }: Props) =>
+     children({
+@@ -75,6 +78,50 @@ describe('InspectDataTab', () => {
+       await userEvent.click(dataFrameInput);
+       expect(screen.getByText(/Second data frame/i)).toBeInTheDocument();
+     });
++    it.each([',', ';'])('downloads the selected frame with independent CSV options (locale %s)', async (locale) => {
++      render(<InspectDataTab {...createProps({ dataName: 'Explore' })} />);
++      await userEvent.click(screen.getByText('Data options'));
++      await userEvent.click(screen.getByRole('combobox', { name: /Select dataframe/i }));
++      await userEvent.click(screen.getByText(/Second data frame/i));
++
++      const semicolon = screen.getByRole('switch', { name: 'Use semicolon delimiter' });
++      const excel = screen.getByRole('switch', { name: /Download for Excel/i });
++      const download = screen.getByRole('button', { name: 'Download CSV' });
++      expect(semicolon).not.toBeChecked();
++      expect(excel).not.toBeChecked();
++
++      async function expectCsv(delimiter: string, excelEnabled: boolean) {
++        const saver = jest.mocked(saveAs);
++        saver.mockClear();
++        const localeString = jest.spyOn(Array.prototype, 'toLocaleString').mockReturnValue(`x${locale}y`);
++        try {
++          await userEvent.click(download);
++        } finally {
++          localeString.mockRestore();
++        }
++
++        expect(saver).toHaveBeenCalledTimes(1);
++        const [blob, filename] = saver.mock.calls[0];
++        expect(filename).toMatch(/^Explore-data-.+\.csv$/);
++        const rows = [
++          ['"time"', '"name"', '"value"'],
++          [400, 'd', 4],
++          [500, 'e', 5],
++          [600, 'g', 6],
++        ];
++        const prefix = excelEnabled ? `\uFEFFsep=${delimiter}\r\n` : '';
++        const expected = prefix + rows.map((row) => row.join(delimiter)).join('\r\n');
++        expect(new Uint8Array(await (blob as Blob).arrayBuffer())).toEqual(new TextEncoder().encode(expected));
++      }
++
++      await expectCsv(locale, false);
++      await userEvent.click(semicolon);
++      await expectCsv(';', false);
++      await userEvent.click(excel);
++      await expectCsv(';', true);
++      await userEvent.click(semicolon);
++      await expectCsv(locale, true);
++    });
+     it('should show download logs button if logs data', () => {
+       const oldConfig = config.exploreHideLogsDownload;
+       config.exploreHideLogsDownload = false;
+diff --git a/public/app/features/inspector/InspectDataTab.tsx b/public/app/features/inspector/InspectDataTab.tsx
+index 49bae7dd..acbbe780 100644
+--- a/public/app/features/inspector/InspectDataTab.tsx
++++ b/public/app/features/inspector/InspectDataTab.tsx
+@@ -49,6 +49,7 @@ interface State {
+   transformationOptions: Array<SelectableValue<DataTransformerID>>;
+   transformedData: DataFrame[];
+   downloadForExcel: boolean;
++  useSemicolonDelimiter: boolean;
+ }
+ 
+ export class InspectDataTab extends PureComponent<Props, State> {
+@@ -62,6 +63,7 @@ export class InspectDataTab extends PureComponent<Props, State> {
+       transformationOptions: buildTransformationOptions(),
+       transformedData: props.data ?? [],
+       downloadForExcel: false,
++      useSemicolonDelimiter: false,
+     };
+   }
+ 
+@@ -95,14 +97,19 @@ export class InspectDataTab extends PureComponent<Props, State> {
+ 
+   exportCsv(dataFrames: DataFrame[], hasLogs: boolean) {
+     const { dataName } = this.props;
+-    const { transformId } = this.state;
++    const { transformId, downloadForExcel, useSemicolonDelimiter } = this.state;
+     const dataFrame = dataFrames[this.state.dataFrameIndex];
+ 
+     if (hasLogs) {
+       reportInteraction('grafana_logs_download_clicked', { app: this.props.app, format: 'csv' });
+     }
+ 
+-    downloadDataFrameAsCsv(dataFrame, dataName, { useExcelHeader: this.state.downloadForExcel }, transformId);
++    downloadDataFrameAsCsv(
++      dataFrame,
++      dataName,
++      { useExcelHeader: downloadForExcel, delimiter: useSemicolonDelimiter ? ';' : undefined },
++      transformId
++    );
+   }
+ 
+   onExportLogsAsTxt = () => {
+@@ -173,6 +180,10 @@ export class InspectDataTab extends PureComponent<Props, State> {
+     }));
+   };
+ 
++  onToggleSemicolonDelimiter = () => {
++    this.setState((prevState) => ({ useSemicolonDelimiter: !prevState.useSemicolonDelimiter }));
++  };
++
+   getProcessedData(): DataFrame[] {
+     const { options, panelPluginId, fieldConfig, timeZone } = this.props;
+     const data = this.state.transformedData;
+@@ -279,10 +290,12 @@ export class InspectDataTab extends PureComponent<Props, State> {
+             transformationOptions={transformationOptions}
+             selectedDataFrame={selectedDataFrame}
+             downloadForExcel={downloadForExcel}
++            useSemicolonDelimiter={this.state.useSemicolonDelimiter}
+             formattedDataDescription={formattedDataDescription}
+             onOptionsChange={onOptionsChange}
+             onDataFrameChange={this.onDataFrameChange}
+             toggleDownloadForExcel={this.onToggleDownloadForExcel}
++            toggleSemicolonDelimiter={this.onToggleSemicolonDelimiter}
+             actions={this.renderActions(dataFrames, hasLogs, hasTraces, hasServiceGraph)}
+           />
+         </div>
+diff --git a/public/locales/en-US/grafana.json b/public/locales/en-US/grafana.json
+index cef94684..c37650d8 100644
+--- a/public/locales/en-US/grafana.json
++++ b/public/locales/en-US/grafana.json
+@@ -1132,6 +1132,7 @@
+       "formatted-data-description": "Table data is formatted with options defined in the Field and Override tabs.",
+       "formatted-data-label": "Formatted data",
+       "panel-transforms": "Panel transforms",
++      "semicolon-delimiter-label": "Use semicolon delimiter",
+       "series-to-columns": "Series joined by time",
+       "transformation": "Series joined by time",
+       "transformations-description": "Table data is displayed with transformations defined in the panel Transform tab.",

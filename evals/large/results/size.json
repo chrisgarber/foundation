@@ -1,0 +1,147 @@
+{
+  "categories": {
+    "assets_config_or_unmeasured": {
+      "files": 2537,
+      "measured_source_files": 0,
+      "nonblank_source_lines": 0
+    },
+    "copied_or_vendor": {
+      "files": 748,
+      "measured_source_files": 567,
+      "nonblank_source_lines": 77008
+    },
+    "documentation": {
+      "files": 980,
+      "measured_source_files": 2,
+      "nonblank_source_lines": 1292
+    },
+    "fixtures": {
+      "files": 1172,
+      "measured_source_files": 314,
+      "nonblank_source_lines": 15186
+    },
+    "generated": {
+      "files": 462,
+      "measured_source_files": 435,
+      "nonblank_source_lines": 84030
+    },
+    "lockfile": {
+      "files": 24,
+      "measured_source_files": 0,
+      "nonblank_source_lines": 0
+    },
+    "other_source": {
+      "files": 11,
+      "measured_source_files": 11,
+      "nonblank_source_lines": 753
+    },
+    "production": {
+      "files": 6567,
+      "measured_source_files": 6567,
+      "nonblank_source_lines": 737627
+    },
+    "tests": {
+      "files": 3344,
+      "measured_source_files": 3213,
+      "nonblank_source_lines": 589477
+    },
+    "tooling_or_examples": {
+      "files": 958,
+      "measured_source_files": 337,
+      "nonblank_source_lines": 34257
+    }
+  },
+  "checked_examples": {
+    "apps/advisor/pkg/apis/advisor_manifest.go": "generated",
+    "apps/advisor/pkg/app/authorizer.go": "production",
+    "embed.go": "other_source",
+    "packages/grafana-flamegraph/src/FlameGraph/testData/dataNestedSet.ts": "fixtures",
+    "packages/grafana-prometheus/src/querycache/QueryCacheTestData.ts": "fixtures",
+    "packages/grafana-ui/src/components/Button/Button.mdx": "documentation",
+    "packages/grafana-ui/src/components/Button/Button.story.tsx": "tooling_or_examples",
+    "packages/grafana-ui/src/components/Button/Button.tsx": "production",
+    "pkg/services/dashboards/service/dashboard_service.go": "production",
+    "pkg/services/dashboards/service/dashboard_service_test.go": "tests",
+    "pkg/storage/unified/resource/resource.pb.go": "generated",
+    "pkg/util/xorm/session.go": "copied_or_vendor",
+    "public/app/core/components/AppChrome/News/fixtures/news.xml": "fixtures",
+    "public/app/features/alerting/unified/api/alertRuleApi.ts": "production",
+    "public/app/features/alerting/unified/mockGrafanaNotifiers.ts": "tests",
+    "public/robots.txt": "assets_config_or_unmeasured",
+    "public/vendor/flot/jquery.flot.js": "copied_or_vendor",
+    "yarn.lock": "lockfile"
+  },
+  "commit": "d2fdff9ee4d75c74bfd3a97c18a0b8e4d029f06e",
+  "method": [
+    "Read immutable Git blobs by object ID for tracked regular files. Count each path once.",
+    "Count nonblank LF-delimited physical lines, including comments, imports, declarations and braces.",
+    "Measure Go, TypeScript, TSX, JavaScript, JSX and SQL. Other file types contribute file counts only.",
+    "Production requires pkg/, apps/, public/app/ or packages/*/src/ and a measured extension.",
+    "Apply count_source.py path, filename and content exclusions before production attribution. Each path belongs to one category.",
+    "Generated markers are checked in the first 4096 bytes of measured files. Conservative copied-code markers are checked across production candidates.",
+    "Classification is heuristic. Unmarked copies or generators may remain. Broad exclusion rules can omit maintained files; the total is a physical source-size estimate."
+  ],
+  "production_by_area": {
+    "apps": {
+      "files": 22,
+      "measured_source_files": 22,
+      "nonblank_source_lines": 1404
+    },
+    "packages/*/src": {
+      "files": 969,
+      "measured_source_files": 969,
+      "nonblank_source_lines": 99875
+    },
+    "pkg": {
+      "files": 1993,
+      "measured_source_files": 1993,
+      "nonblank_source_lines": 261827
+    },
+    "public/app": {
+      "files": 3583,
+      "measured_source_files": 3583,
+      "nonblank_source_lines": 374521
+    }
+  },
+  "production_by_language": {
+    "Go": {
+      "files": 1974,
+      "measured_source_files": 1974,
+      "nonblank_source_lines": 262415
+    },
+    "JavaScript": {
+      "files": 5,
+      "measured_source_files": 5,
+      "nonblank_source_lines": 488
+    },
+    "SQL": {
+      "files": 41,
+      "measured_source_files": 41,
+      "nonblank_source_lines": 816
+    },
+    "TSX": {
+      "files": 2500,
+      "measured_source_files": 2500,
+      "nonblank_source_lines": 262111
+    },
+    "TypeScript": {
+      "files": 2047,
+      "measured_source_files": 2047,
+      "nonblank_source_lines": 211797
+    }
+  },
+  "selected_production_subtrees": {
+    "pkg/services/": {
+      "files": 993,
+      "measured_source_files": 993,
+      "nonblank_source_lines": 139705
+    },
+    "public/app/features/": {
+      "files": 2196,
+      "measured_source_files": 2196,
+      "nonblank_source_lines": 223183
+    }
+  },
+  "tracked_entries": 16803,
+  "upstream": "https://github.com/grafana/grafana"
+}

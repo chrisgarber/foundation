@@ -1,0 +1,27 @@
+name: Large-codebase benchmark
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: foundation, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: grafana/grafana
+          ref: d2fdff9ee4d75c74bfd3a97c18a0b8e4d029f06e
+          path: grafana
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: grafana/.nvmrc }
+      - run: node .yarn/releases/yarn-4.6.0.cjs install --immutable --mode=skip-build
+        working-directory: grafana
+      - run: python3 foundation/evals/large/grade.py grafana results
+      - if: always()
+        run: |
+          for report in results/*.json; do
+            if test -f "$report"; then cat "$report"; fi
+          done
