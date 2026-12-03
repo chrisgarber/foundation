@@ -1,0 +1,19 @@
+{
+  "name": "foundation-realtime-examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test rows.test.mjs replay.test.mjs document.test.mjs ticket-feature.test.mjs"
+  },
+  "devDependencies": {
+    "@tanstack/query-core": "5.108.4",
+    "@tanstack/react-query": "5.108.4",
+    "@hocuspocus/provider": "4.9.0",
+    "@hocuspocus/server": "4.9.0",
+    "eventsource-parser": "3.1.1",
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yjs": "13.6.33"
+  }
+}

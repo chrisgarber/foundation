@@ -3,6 +3,8 @@ name: measure-performance
 description: Establish workload-specific capacity limits for endpoints and repository functions and evaluate an optimization against a repeatable baseline.
 ---
 
+Worked example — [Interpret a local capacity run](references/rate-envelope.md).
+
 Choose the user journey and a pass condition before starting. Specify the request mix, dataset cardinality and skew, concurrency or scheduled arrival rate, allowed failure fraction, and latency percentile. Pin the build and host. A completion-paced client reduces its offered load as the server slows. Use a scheduled-arrival experiment for capacity claims and count dropped arrivals as failures.
 
 Start with the reproducible [catalog endpoint and query benchmarks](../../../docs/performance.md). Run several increasing steps, confirm response correctness and bracket the highest passing and first failing rate. Record achieved throughput, drops, errors and per-operation p50/p95/p99 with sample counts. When every step passes, report a tested lower bound. When the load generator saturates, change the measurement setup before claiming an endpoint limit.

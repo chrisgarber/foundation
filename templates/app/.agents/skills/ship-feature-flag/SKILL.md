@@ -3,6 +3,8 @@ name: ship-feature-flag
 description: Introduce, exercise, gradually release or retire a feature flag while preserving authorization and rollback behavior.
 ---
 
+Worked example — [Assign a reproducible rollout bucket](references/cohort-code.md).
+
 # Ship a feature flag
 
 Write the affected operation, owner, default, rollback trigger and expected lifetime. A short-lived release switch, an experiment and a long-lived operational kill switch have different removal and monitoring plans. Inspect the actual configuration path. The starter reads `FEATURE_REPORTS` at API startup and enables it for the literal value `true`. Changing it requires restarting replicas. [Feature toggle categories and lifetimes](https://martinfowler.com/articles/feature-toggles.html)

@@ -1,9 +1,11 @@
 ---
 name: model-domain
-description: Turn business rules, ownership and consistency requirements into Rust types, feature modules, persistence constraints and tests.
+description: Discover a new product with its user, maintain its canonical domain map, and translate business rules into feature modules, constraints and tests.
 ---
 
 # Model the domain
+
+For a new repository, learn one real journey with the user before implementing business behavior. Start with the brief and the current [domain map](../../../docs/domain.md). Ask one or two questions whose answers would change who can do what or when a fact becomes binding. Reflect back a concrete example; use the answer to choose the next question. Keep proposals and unresolved rules distinguishable from user decisions. If a correction changes the model, revise the relevant relationship, rule and acceptance example together. See the [first conversation](references/first-conversation.md) for a worked exchange and stopping condition.
 
 Trace one operation from its caller to a durable fact. Name the actor, vocabulary, legal transitions, authorization scope and facts that must commit together. A catalog entry and a report row may describe the same project with different meanings or visibility. Keep each model with the operation that owns its rules. [Bounded contexts](https://martinfowler.com/bliki/BoundedContext.html)
 

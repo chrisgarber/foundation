@@ -3,6 +3,8 @@ name: debug-service
 description: Diagnose an application or infrastructure incident, verify a configuration change at runtime, and hand off reproducible findings.
 ---
 
+Worked example — [Trace a configuration rollout to a running pod](references/config-adoption.md).
+
 Start with one observed user operation, UTC interval, environment and release. Capture its expected and actual status, request ID and scope. Establish what still works. Compare the affected revision, replica or route with a known-good peer. Write one hypothesis and the cheapest observation that could rule it out. [SRE troubleshooting](https://sre.google/sre-book/effective-troubleshooting/)
 
 | Symptom | First discriminating observation |

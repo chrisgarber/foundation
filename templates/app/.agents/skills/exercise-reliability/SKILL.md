@@ -3,6 +3,8 @@ name: exercise-reliability
 description: Design or run a bounded dependency-failure and recovery exercise in a disposable application fixture, including cache fallback and database readiness.
 ---
 
+Worked example — [Distinguish cache fallback from a cached success](references/cold-cache.md).
+
 # Exercise a failure hypothesis
 
 Name a caller-visible outcome and the dependency that could invalidate it. For example, during Memcached loss an eligible catalog read should still return the correct rows within its request timeout. Establish a healthy baseline, introduce one fault, measure the same operation, restore the dependency and verify recovery before the next experiment. [Principles of chaos engineering](https://principlesofchaos.org/)

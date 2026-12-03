@@ -3,6 +3,8 @@ name: evaluate-tools
 description: Compare candidate libraries, platforms or infrastructure against a workload and document a reproducible adoption decision.
 ---
 
+Worked example — [Select a table implementation for one release](references/decision-record.md).
+
 # Evaluate a technology choice
 
 Start with the decision the team can make. Identify users, current pain, operating environment, hard constraints and the evidence that would justify a switch. Read `foundation.json` and [architecture choices](../../../docs/choices.md) for this application's selected components and assumptions. Include improving or retaining the current implementation as a candidate. [UK Government Service Manual on choosing technology](https://www.gov.uk/service-manual/technology/choosing-technology-an-introduction)

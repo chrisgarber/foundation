@@ -3,6 +3,8 @@ name: handle-api-errors
 description: Design stable API problem codes, safe server diagnostics and localized, actionable frontend error states.
 ---
 
+Worked example — [Trace a stale draft from database to screen](references/trace-a-conflict.md).
+
 Start with what the caller can do: correct input, sign in, request permission, retry later, or contact support. Assign a stable code and meaningful HTTP status. Keep the code independent of prose and of the internal error class. The starter's ProblemCode and browser translation map are the cross-service contract. Add a code and its OpenAPI response plus every supported translation together. Older browsers need a known generic fallback.
 
 Map parsing, authorization and dependency failures at the API boundary. Emit application/problem+json with an allowlisted code, status and safe title. Return a server-generated request ID in the response header. Log the same ID with the route template, operation, safe reason, dependency and relevant safe driver identifier. Exclude credentials, tokens, cookies, raw SQL/bind values, arbitrary upstream response bodies and user input. For query rejection record which input contract failed without recording the submitted value. [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) · [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)

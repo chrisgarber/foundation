@@ -1,5 +1,7 @@
 # Testing the skills on generated apps
 
+Start with the [fresh-repository interview](discovery) to study the questions an agent asks a product owner. Use the [microblog lab](microblog) to test an agent's ability to find and change behavior spread across domains, storage, the API contract and a routed frontend.
+
 The [review panel and React feature trials](review_panel/README.md) exercise the expanded skills on a generated application. A [release-mode capacity sample](results/catalog-capacity/README.md) records endpoint and repository measurements separately.
 
 The first pilot used revision `18fd8ee` and four independent agent sessions. Both catalog implementations passed all 15 acceptance checks. Both incident reviews reached the same operational decision. The clearest difference was that the agent using the SLO skill quantified the rapid deterioration in the last five minutes. One pair per task is too small a sample to estimate a general improvement.

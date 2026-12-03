@@ -3,6 +3,8 @@ name: design-grpc
 description: Design or evolve typed service RPCs, protobuf messages, streaming lifecycles, deadlines and retry semantics for service clients.
 ---
 
+Worked example — [Recover an RPC whose reply was lost](references/lost-ack.md).
+
 # Design a gRPC service contract
 
 Identify the callers, deploy order, runtime/proxy support, latency budget and largest message. Keep the starter's public REST route available to its browser. Introduce a service adapter when a concrete caller benefits from generated types or streaming. Write an example call and its failure outcome before choosing unary, server-streaming, client-streaming or bidirectional RPCs.

@@ -44,6 +44,8 @@ GraphQL, gRPC, SSE, WebSockets, ClickHouse, Snowflake and Databricks have select
 
 ## Work with agents
 
+A fresh app starts with [a domain map](templates/app/docs/domain.md) and a short conversation about who acts, what changes and which rules the product owner confirms. The [fresh-repo interview](evals/discovery) tests that interaction. The [microblog lab](evals/microblog) exercises feature work across a larger generated system. For runnable realtime examples, follow [a row update into React](templates/app/.agents/skills/design-realtime/references/ticket-table.md) or [merge two disconnected edits to a shared draft](templates/app/.agents/skills/design-realtime/references/shared-draft.md).
+
 Start with the user story and the generated AGENTS.md. Each skill has a short entry point and opens deeper material only when the change needs it. A React feature can start with develop-react, use design-frontend for its display contract, and bring in localize-ui or test-storybook for the relevant tests. The generated frontend provides domain queries, routed views, React Hook Form, TanStack Table, and Storybook fixtures. The server returns stable problem codes and logs request-correlated diagnostics.
 
 Before review or launch, use review-change for a panel focused on the changed risks. Its coordinator assigns security, domain/code, test, and PR-claim reviewers independent evidence to check, then resolves duplicate or conflicting findings. See the [skill directory](templates/app/.agents/skills) and [example-app evaluations](evals).

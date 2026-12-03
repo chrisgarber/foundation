@@ -3,6 +3,8 @@ name: design-rest
 description: Add or evolve a resource endpoint, including HTTP semantics, stable pagination, errors, compatibility and the generated OpenAPI contract.
 ---
 
+Worked example — [Two editors rename the same project](references/conditional-edit.md).
+
 # Design a REST operation
 
 Write a representative request and response for an existing client and the proposed client. Identify the owner, access rules, retry behavior, success status and how callers recover from failure. Use the catalog and protected summary as precedents for public and private data.

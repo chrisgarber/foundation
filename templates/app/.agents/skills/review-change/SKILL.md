@@ -3,6 +3,8 @@ name: review-change
 description: Coordinate a read-only expert review of a diff or release candidate, verify PR claims and return a prioritized evidence-backed decision.
 ---
 
+Worked example — [Review a claim of exactly-once publishing](references/race-review.md).
+
 Establish the base, head, requested outcome and intended review audience. Use the merge base for a branch and capture uncommitted changes when reviewing a worktree. Record the exact revision or snapshot. A claim in a PR, an existing approval and a green job each need to be traced to the behavior they actually cover.
 
 ## Choose the panel

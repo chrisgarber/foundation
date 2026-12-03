@@ -86,6 +86,50 @@ jobs:
         env:
           BENCH_POSTGRES_URL: postgres://foundation:test-only@127.0.0.1:5432/foundation
       - run: python sample/tools/load_catalog.py sample/api/target/debug/foundation-api --rates 8 --seconds 2 --p95-ms 1500
+  microblog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: microblog
+          POSTGRES_USER: trial
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '24' }
+      - run: python evals/microblog/prepare.py microblog
+      - run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo test --locked --all-features
+          SOCIAL_TEST_DATABASE_URL=postgres://trial:fixture@127.0.0.1:5432/microblog cargo test --locked --all-features signed_social_journeys_and_durable_cursor
+          cargo build --locked --all-features
+        working-directory: microblog/api
+      - run: python evals/microblog/backend/check_demo.py microblog/api/target/debug/foundation-api
+      - run: npm ci && npm run check && npx playwright install --with-deps chromium && npm run test:stories
+        working-directory: microblog/web
+      - run: |
+          api/target/debug/foundation-api migrate
+          api/target/debug/foundation-api demo-social
+          api/target/debug/foundation-api > "$RUNNER_TEMP/social-api.log" 2>&1 &
+          api_pid=$!
+          (cd web && exec ./node_modules/.bin/vite --host 127.0.0.1 --port 5173 --strictPort) > "$RUNNER_TEMP/social-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" "$api_pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/ -o /dev/null
+          node web/tools/check-public.mjs
+        working-directory: microblog
+        env:
+          DATABASE_URL: sqlite://public-smoke.db?mode=rwc
+      - run: npm ci && npm test
+        working-directory: microblog/docs/examples/realtime
   rollout:
     runs-on: ubuntu-latest
     timeout-minutes: 50

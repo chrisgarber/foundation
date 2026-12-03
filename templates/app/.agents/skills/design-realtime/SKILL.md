@@ -11,6 +11,9 @@ Choose how a fresh client loads state and how a reconnecting client catches up. 
 
 Read only the section matching the implementation:
 
+- For a transport or dependency choice, compare [polling, native SSE, fetch clients and WebSocket providers](references/transport.md).
+- For changing rows in a sorted or filtered table, follow [the ticket feed from SSE into the React query cache](references/ticket-table.md).
+- For concurrent editing, open [the shared draft, admission rules and reconnect test](references/shared-draft.md).
 - For a server feed, use [snapshot, replay and SSE framing](../../../docs/realtime.md#server-sent-events).
 - For a browser feature, use [bearer authentication, parsing and React lifecycle](../../../docs/realtime.md#the-browser-subscription).
 - For two-way messages, use [WebSocket commands and flow control](../../../docs/realtime.md#bidirectional-sessions).

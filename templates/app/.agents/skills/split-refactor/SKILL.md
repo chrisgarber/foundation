@@ -3,6 +3,8 @@ name: split-refactor
 description: Split a behavior-preserving code change into reviewable, independently passing steps and verify compatibility at caller boundaries.
 ---
 
+Worked example — [Extract pagination while clients keep shipping](references/extract-pagination.md).
+
 # Split a refactor
 
 Name the outcome a caller can observe. For the catalog repository this might include stable ID order, the exclusive cursor, response shape, error mapping and cache eligibility. For a React extraction it might be preserved pagination and cancellation when switching views. Inventory actual callers, including previous deployed clients and feature-gated code. Capture an ordinary case and a boundary case through the public entry point before changing the implementation. [Fowler on refactoring](https://refactoring.com/)

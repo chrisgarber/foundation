@@ -3,6 +3,8 @@ name: develop-react
 description: Implement React feature components, cached server queries, URL-driven state and loading behavior with minimal effects.
 ---
 
+Worked example — [Keep an unsaved edit during background refresh](references/edit-draft.md).
+
 Identify the owner of each value before writing a hook. Shareable selection and filters belong in the URL. Server facts belong in a query cache. A form owns its draft. Derive filtered rows, counts, and button availability during render. Put a save, notification or navigation caused by a click in the event or mutation handler. Reset a draft on a change of entity with a keyed component. Profile an expensive pure calculation before memoizing it.
 
 Put the query subscription in the feature that consumes the result. Reuse a single query definition when another component or route loader needs the same resource. Let presentational views receive props. Read [Data and routing](references/query-routing.md) when adding a request, prefetch, route or mutation.

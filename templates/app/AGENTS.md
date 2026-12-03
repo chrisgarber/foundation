@@ -1,5 +1,7 @@
 Read foundation.json for the selected UI, authentication provider and plugins. Start from the runnable commands in README.md.
 
+For a new product brief, start with [the domain model](docs/domain.md) and [domain discovery](.agents/skills/model-domain/SKILL.md). Ask about the user's actual workflow before choosing product rules. For a change to an established product, start at the affected capability in the model and follow its code links. Update the model when the rule or ownership changes.
+
 - Register routes and the contract in api/src/main.rs. Keep catalog operations in api/src/catalog, report logic in api/src/reports.rs, and client-safe problem codes in api/src/problem.rs. Add a new versioned migration when an existing database needs to change. Run migrations once per release before scaling the API. See docs/delivery.md for rollout and rollback evidence.
 - Keep provider-specific browser code in web/src/auth.tsx. Treat every VITE_ setting as public. Enforce permissions and feature decisions on the server.
 - Put visible strings in both catalogs under web/src/locales. Let each feature subscribe to its own data and pass props to display views. Use the selected UI library through web/src/ui.tsx. Change color roles in web/src/theme/tokens.ts.

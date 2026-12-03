@@ -2,6 +2,8 @@
 
 The starter serves HTTP resources. These designs illustrate how to add a job monitor or collaborative editor when the product calls for live delivery. The browser and API share an origin in the starter's development proxy and recommended deployment.
 
+Choose a worked example for [live table rows](../.agents/skills/design-realtime/references/ticket-table.md) or [a shared draft](../.agents/skills/design-realtime/references/shared-draft.md). Each has a runnable test. The [transport decision](../.agents/skills/design-realtime/references/transport.md) compares client libraries and their connection behavior.
+
 ## Server-sent events
 
 For a proposed job monitor, authorize both the snapshot and `GET /api/v1/jobs/{id}/events` for the same resource and verified principal. A cursor identifies progress within that authorized feed. Return a UTF-8 `text/event-stream` response. End each event with a blank line, flush through the deployed proxy, and send heartbeat comments within its idle timeout. Verify that the first update arrives before the response ends. [HTML event streams](https://html.spec.whatwg.org/multipage/server-sent-events.html)

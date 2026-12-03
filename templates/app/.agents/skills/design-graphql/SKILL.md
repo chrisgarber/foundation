@@ -3,6 +3,8 @@ name: design-graphql
 description: Design or evolve a GraphQL schema when clients need graph-shaped selection, including resolver authorization, pagination, query budgets and compatibility.
 ---
 
+Worked example — [Batch authors on a feed](references/batch-owner.md).
+
 # Design a GraphQL boundary
 
 Capture the actual client operations first. A catalog list might select only project IDs and names while a review screen selects owners and their pending approvals. Sketch both queries, the maximum cardinalities and the database calls each would cause. A single extra field on one existing REST read may meet the need. If the graph is justified, keep its schema and resolvers as adapters over the same domain operations as REST.

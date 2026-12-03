@@ -3,6 +3,8 @@ name: design-frontend
 description: Build reusable accessible views with the selected component kit, semantic tokens and domain-specific presenters.
 ---
 
+Worked example — [Keep selection attached to an entity](references/selectable-rows.md).
+
 Start with the user's task and the information needed to complete it. Sketch the smallest set of meaningful states. For a catalog these include first load, rows, no matches, failed load, and a failed refresh with rows still visible.
 
 Keep a display view renderable from props in a story. Give it display-ready values, semantic state and callbacks such as `onRetry`. Put session checks, query subscriptions, URL parameters and mutations in the owning feature component. This lets two domains reuse a layout without teaching the layout their business rules. Introduce a shared view when the interaction and accessibility contract actually repeat.
