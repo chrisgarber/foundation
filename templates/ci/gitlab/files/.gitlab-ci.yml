@@ -1,0 +1,63 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+stages: [verify, package, deploy]
+
+api:
+  stage: verify
+  image: rust:1-bookworm
+  script:
+    - cd api
+    - rustup component add rustfmt clippy
+    - cargo fmt --check
+    - cargo clippy --locked --all-targets --all-features -- -D warnings
+    - cargo test --locked --all-features
+    - cargo run --quiet --locked -- openapi > openapi.json
+  artifacts: {paths: [api/openapi.json]}
+
+web:
+  stage: verify
+  image: node:24-bookworm
+  script:
+    - cd web
+    - npm ci
+    - npm run check
+    - npx playwright install --with-deps chromium
+    - npm run test:stories
+    - npm run build-storybook
+
+delivery:
+  stage: verify
+  image: python:3.13-slim
+  script: [python3 -m unittest discover -s deploy/tests]
+
+package:
+  stage: package
+  tags: [foundation-publish]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $PUBLISH_RELEASES == "true"'
+  script:
+    - export IMAGE_PREFIX="$CI_REGISTRY_IMAGE" RELEASE_SHA="$CI_COMMIT_SHA"
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - bash deploy/package.sh
+  artifacts:
+    paths: [release.env]
+    reports: {dotenv: release.env}
+
+deploy:
+  stage: deploy
+  needs: [package]
+  tags: [foundation-production]
+  resource_group: production
+  environment: production
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $PUBLISH_RELEASES == "true" && $DEPLOY_ENABLED == "true"'
+  script:
+    - test "$(git ls-remote origin "refs/heads/$CI_DEFAULT_BRANCH" | cut -f1)" = "$RELEASE_SHA"
+    - python3 deploy/release.py --namespace "$DEPLOY_NAMESPACE"

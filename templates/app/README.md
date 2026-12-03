@@ -23,7 +23,9 @@ Open the local URL printed by Vite. The page reads a project from SQLite through
 | Operation | Where | Command or path |
 | --- | --- | --- |
 | Test backend and optional cache code | api | `cargo test --locked --all-features` |
-| Type-check and build web assets | web | `npm run build` |
+| Format, lint, test and build web assets | web | `npm run check` |
+| Explore display views and run their browser interactions | web | `npm run storybook` or `npx playwright install chromium` followed by `npm run test:stories` |
+| Read internal Prometheus metrics | API | /metrics |
 | Generate OpenAPI without a database | api | `cargo run --quiet --locked -- openapi` |
 | Read the live contract | API | /api/v1/openapi.json |
 | Page through projects | API | /api/v1/projects?after=1 (use the last returned ID) |
@@ -37,4 +39,6 @@ Use a shared PostgreSQL instance. For local development set POSTGRES_PASSWORD in
 - Select infrastructure and enable optional caching using [architecture choices](docs/choices.md).
 - Design a stream using [live update patterns](docs/realtime.md).
 - Plan marketing consent, rights handling and expiry with [privacy and retention](docs/privacy.md).
+- Configure CI, merge queues, CD and monitored rollback using [delivery](docs/delivery.md).
+- Measure capacity with [endpoint and query workloads](docs/performance.md) and check recovery with [disposable fault exercises](docs/reliability.md).
 - Agents start at [AGENTS.md](AGENTS.md) and use the repository skills for changes.

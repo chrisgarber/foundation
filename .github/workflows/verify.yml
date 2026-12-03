@@ -1,5 +1,5 @@
 name: Verify scaffold
-on: [push, pull_request]
+on: [push, pull_request, merge_group]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '24' }
       - run: python scaffold.py sample --ui ${{ matrix.ui }} --auth ${{ matrix.auth }}
-      - run: npm ci && npm run build
+      - run: npm ci && npm run check && npm run build-storybook
+        working-directory: sample/web
+      - if: matrix.auth == 'auth0'
+        run: npx playwright install --with-deps chromium && npm run test:stories
         working-directory: sample/web
   api:
     runs-on: ubuntu-latest
@@ -35,7 +38,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '3.13' }
       - run: python scaffold.py sample --auth ${{ matrix.auth }}
-      - run: rustup update stable && cargo +stable test --locked --all-features
+      - run: rustup update stable && cargo +stable fmt --check && cargo +stable clippy --locked --all-features --all-targets -- -D warnings && cargo +stable test --locked --all-features
         working-directory: sample/api
   services:
     runs-on: ubuntu-latest
@@ -69,3 +72,18 @@ jobs:
           CACHE_NAMESPACE: catalog-ci
           REDIS_URL: redis://127.0.0.1:6379/
           MEMCACHED_URL: memcache://127.0.0.1:11211?timeout=0.1
+      - run: python sample/tools/reliability.py sample/api/target/debug/foundation-api
+      - run: cargo test --locked --manifest-path sample/api/Cargo.toml benchmark_catalog_queries -- --ignored --nocapture
+        env:
+          BENCH_POSTGRES_URL: postgres://foundation:test-only@127.0.0.1:5432/foundation
+      - run: python sample/tools/load_catalog.py sample/api/target/debug/foundation-api --rates 8 --seconds 2 --p95-ms 1500
+  rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: '3.13'}
+      - run: python scaffold.py sample
+      - run: bash ../tests/rollout_smoke.sh
+        working-directory: sample

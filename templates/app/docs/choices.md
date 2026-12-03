@@ -9,9 +9,9 @@ Record the user journey, current load, failure budget and a representative query
 | Mantine (default) | Layout props, a broad form/control set and packaged styles make a small dashboard quick to compose. Its Styles API and CSS variables suit a bespoke product theme. | Measure first-load JS **and CSS**, then render a representative dense form and time an interaction. |
 | Material UI | Material conventions and familiar interactions shorten design work for enterprise screens. Theme component overrides, slots and the sx prop support deeper changes. A divergent visual identity takes design effort. | Include Emotion and any MUI X components in the build. Check the license of the exact grid features needed. |
 
-There is no universal speed ranking. Build the same route in each variant, serve compressed production assets, use the same network and device profile, and compare transfer size, LCP, interaction latency and implementation time. Both generated kits map light and dark semantic roles to core colors and compose pages with library props. [Mantine styling](https://mantine.dev/styles/styles-overview/) · [MUI theming](https://mui.com/material-ui/customization/theming/) · [eBay semantic tokens](https://playbook.ebay.com/design-system/tokens/color-tokens?tab=semantic)
+There is no universal speed ranking. Build the same route in each variant, serve compressed production assets, use the same network and device profile, and compare transfer size, LCP, interaction latency and implementation time. Both generated kits map light and dark semantic roles to core colors and compose pages with library props. [Mantine styling](https://mantine.dev/styles/styles-overview/) Â· [MUI theming](https://mui.com/material-ui/customization/theming/) Â· [eBay semantic tokens](https://playbook.ebay.com/design-system/tokens/color-tokens?tab=semantic)
 
-In a production build of the same catalog with the Auth0 adapter, Vite reported 173.37 kB gzip JS and 29.93 kB gzip CSS for Mantine, and 199.99 kB gzip JS for MUI with Emotion. These are asset sizes for the shipped lockfiles. They do not measure runtime interaction speed.
+For an app-specific comparison, build each kit with the same auth provider, route and locale. Record compressed JS and CSS separately, exercise the production build, and retain the lockfile and device profile with the result.
 
 ## Storage
 
@@ -36,7 +36,7 @@ Keep a single system of record per business fact. Use a transactional outbox or 
 | Server publishes progress or invalidations | SSE with reconnect cursor | Proxy buffering, connection limits and replay. |
 | Both ends continuously exchange messages | WebSocket | Backpressure, resubscription and session lifecycle. |
 
-The generated HTTP service implements REST. The GraphQL, gRPC and realtime skills guide adding those protocols when the workload calls for them. [REST resource naming](https://restfulapi.net/resource-naming/) · [Realtime patterns](realtime.md)
+The generated HTTP service implements REST. The GraphQL, gRPC and realtime skills guide adding those protocols when the workload calls for them. [REST resource naming](https://restfulapi.net/resource-naming/) Â· [Realtime patterns](realtime.md)
 
 ## Caching and coordination
 

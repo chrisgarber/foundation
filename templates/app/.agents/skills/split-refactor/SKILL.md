@@ -1,8 +1,16 @@
 ---
 name: split-refactor
-description: Prepare a small behavior-preserving refactor for independent review or policy-controlled merge.
+description: Split a behavior-preserving code change into reviewable, independently passing steps and verify compatibility at caller boundaries.
 ---
 
-Name the behavior that must hold and capture it at a public entry point. Move one dependency seam or type at a time. Put feature changes, schema changes and dependency upgrades in separate PRs. Keep callers working at each step, including callers in the preceding deployment.
+# Split a refactor
 
-In the PR, state the invariant, evidence, expected diff and simple rollback. Use the repository's existing auto-merge rules if authorized and required checks and reviews pass. Authentication semantics, public contracts and data migrations need their own review scope when their behavior changes.
+Name the outcome a caller can observe. For the catalog repository this might include stable ID order, the exclusive cursor, response shape, error mapping and cache eligibility. For a React extraction it might be preserved pagination and cancellation when switching views. Inventory actual callers, including previous deployed clients and feature-gated code. Capture an ordinary case and a boundary case through the public entry point before changing the implementation. [Fowler on refactoring](https://refactoring.com/)
+
+Choose the smallest step that can compile, run and be reviewed independently. For example, move the catalog query behind a private module while keeping its existing interface, migrate its callers, then narrow visibility after the last caller moves. One local extraction may fit in one change. Keep intentional behavior changes separately identifiable so the comparison has a clear expected result.
+
+For a deployed interface, expand first, migrate callers while both forms work, then remove the old surface after confirming usage and rollback constraints. Database changes may need an additive migration and a resumable backfill before readers switch. A local function move rarely needs this rollout machinery. [Parallel change](https://martinfowler.com/bliki/ParallelChange.html)
+
+At each step, exercise the same inputs and compare outputs, status, headers, side effects and generated schemas where relevant. Run `cargo test --locked --all-features` in `api` for backend changes or the production build in `web` for browser changes. For a shared-cache refactor, warm the first page and fetch a different cursor to catch an accidental key collision. Check the previous deployment still works against any newly written data before calling a revert safe.
+
+Describe the invariant, observed evidence, compatibility window and reversal point in the review. When the task includes merging, apply the repository's required checks and review policy to the actual change. [GitHub auto-merge behavior](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)

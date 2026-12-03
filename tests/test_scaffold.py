@@ -45,6 +45,23 @@ class ScaffoldTests(unittest.TestCase):
         self.assertNotEqual(self.run_cli().returncode, 0)
         self.assertEqual(marker.read_text(), "owned by the caller")
 
+    def test_delivery_provider_selection_and_generated_gates(self):
+        for provider, present, absent in [
+            ("github", ".github/workflows/verify.yml", ".gitlab-ci.yml"),
+            ("gitlab", ".gitlab-ci.yml", ".github/workflows/verify.yml"),
+        ]:
+            with self.subTest(provider=provider):
+                result = self.run_cli("--ci", provider)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["ci"], provider)
+                self.assertTrue((self.target / present).is_file())
+                self.assertFalse((self.target / absent).exists())
+                checks = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "deploy/tests"],
+                                        cwd=self.target, capture_output=True, text=True)
+                self.assertEqual(checks.returncode, 0, checks.stderr)
+                self.assertNotIn("Ran 0 tests", checks.stderr)
+                shutil.rmtree(self.target)
+
     def test_external_ui_choice_owns_its_adapter_and_dependency_lock(self):
         kit = self.target.parent / "acme"
         shutil.copytree(ROOT / "templates/ui/mui", kit)

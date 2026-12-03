@@ -1,5 +1,5 @@
 //! Only the first page of the public catalog tolerates a 30-second stale read.
-use crate::data::{self, Project};
+use super::{repository, Project};
 use sea_orm::{DatabaseConnection, DbErr};
 use std::{env, sync::Arc, time::Duration};
 use tokio::{sync::Semaphore, time::timeout};
@@ -85,7 +85,7 @@ impl SharedCache {
                 return Ok(rows);
             }
         }
-        let rows = data::projects(db, 0).await?;
+        let rows = repository::projects(db, 0).await?;
         if writer {
             if let Ok(payload) = serde_json::to_string(&rows) {
                 self.with_memcached(move |client, key| client.set(&key, payload.as_str(), 30).ok())

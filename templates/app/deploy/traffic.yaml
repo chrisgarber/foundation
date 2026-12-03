@@ -1,0 +1,28 @@
+# Install once per dedicated namespace. Set hosts and gateway TLS for your domain.
+apiVersion: v1
+kind: Service
+metadata: {name: foundation-stable}
+spec:
+  selector: {app: foundation}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: foundation-canary}
+spec:
+  selector: {app: foundation}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: foundation}
+spec:
+  hosts: [app.example.com]
+  gateways: [istio-system/public]
+  http:
+    - name: application
+      route:
+        - destination: {host: foundation-stable, port: {number: 80}}
+          weight: 100
+        - destination: {host: foundation-canary, port: {number: 80}}
+          weight: 0

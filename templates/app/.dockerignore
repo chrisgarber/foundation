@@ -1,0 +1,16 @@
+**
+!api/
+!api/src/
+!api/src/**
+!api/provider.txt
+!api/Cargo.toml
+!api/Cargo.lock
+!web/
+!web/**
+web/node_modules
+web/dist
+web/storybook-static
+web/.env*
+!deploy/
+!deploy/nginx.conf
+!deploy/canary.py

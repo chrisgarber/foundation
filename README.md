@@ -21,6 +21,7 @@ python scaffold.py ../customer-portal --ui mui --auth workos --plugin examples/c
 | --- | --- |
 | --ui | mantine (default), mui, or the name of a supplied UI plugin |
 | --auth | auth0 (default), supabase, workos |
+| --ci | github (default) or gitlab. Each includes verification and a configurable deployment pipeline. |
 | --plugin | Path to a local extension. Repeat for multiple extensions. |
 | --dry-run | Assemble and validate the requested output in temporary staging, then print the selections as JSON. |
 
@@ -34,10 +35,18 @@ The CLI refuses an existing destination. It installs no packages and runs no plu
 | UI | Choice of two component libraries, light/dark semantic tokens, English/Spanish catalogs and locale switching | [Library tradeoffs and performance comparison method](templates/app/docs/choices.md) |
 | API and data | REST v1, generated OpenAPI, migrations, bounded cursor queries, SQLite and PostgreSQL | [REST, GraphQL, gRPC, document and analytical storage decisions](templates/app/docs/choices.md) |
 | Operations | Liveness/readiness, structured request timing, opt-in Redis coordination and Memcached response caching | [Cache adoption and scale triggers](templates/app/docs/choices.md) |
+| Delivery | Selectable CI provider, merge queue or merge train, immutable images and monitored Argo canary rollback | [Delivery setup](templates/app/docs/delivery.md) |
+| Reliability and capacity | Disposable fault drills, endpoint load steps and timed repository queries with plans | [Reliability drills](templates/app/docs/reliability.md) · [Performance measurements](templates/app/docs/performance.md) |
 | Agent workflows | Discoverable skills for protocols, domain modeling, feature flags, small refactors, SLOs, realtime and tool selection | [Agent skills](templates/app/.agents/skills) |
 | Product policies | Marketing integrations start disabled by absence | [Marketing, privacy and data retention](templates/app/docs/privacy.md) |
 
 GraphQL, gRPC, SSE, WebSockets, ClickHouse, Snowflake and Databricks have selection and implementation guidance. The running sample demonstrates REST over a relational database. The pattern backlog includes retry-safe writes, background jobs, tenant fairness, online migrations and recovery drills. [Live update contracts](templates/app/docs/realtime.md) · [Architecture choices](templates/app/docs/choices.md)
+
+## Work with agents
+
+Start with the user story and the generated AGENTS.md. Each skill has a short entry point and opens deeper material only when the change needs it. A React feature can start with develop-react, use design-frontend for its display contract, and bring in localize-ui or test-storybook for the relevant tests. The generated frontend provides domain queries, routed views, React Hook Form, TanStack Table, and Storybook fixtures. The server returns stable problem codes and logs request-correlated diagnostics.
+
+Before review or launch, use review-change for a panel focused on the changed risks. Its coordinator assigns security, domain/code, test, and PR-claim reviewers independent evidence to check, then resolves duplicate or conflicting findings. See the [skill directory](templates/app/.agents/skills) and [example-app evaluations](evals).
 
 ## Author a plugin
 

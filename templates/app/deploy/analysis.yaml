@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: {name: foundation-api-slo}
+spec:
+  args:
+    - name: candidate
+    - name: api-image
+  metrics:
+    - name: catalog-slo
+      count: 1
+      failureLimit: 0
+      provider:
+        job:
+          spec:
+            activeDeadlineSeconds: 90
+            backoffLimit: 0
+            template:
+              metadata:
+                labels: {sidecar.istio.io/inject: "false"}
+              spec:
+                automountServiceAccountToken: false
+                restartPolicy: Never
+                containers:
+                  - name: assess
+                    image: "{{args.api-image}}"
+                    command: [python3, /opt/foundation/canary.py]
+                    env:
+                      - name: CANARY_HASH
+                        value: "{{args.candidate}}"
+                      - name: POD_NAMESPACE
+                        valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+                      - name: PROMETHEUS_URL
+                        valueFrom: {configMapKeyRef: {name: foundation-observability, key: PROMETHEUS_URL}}

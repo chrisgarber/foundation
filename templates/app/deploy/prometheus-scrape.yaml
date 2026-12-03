@@ -1,0 +1,14 @@
+# Append this item to Prometheus scrape_configs. Limit discovery to the deployment namespace.
+- job_name: foundation-api
+  scrape_interval: 15s
+  kubernetes_sd_configs:
+    - role: pod
+      namespaces: {names: [foundation-production]}
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name]
+      regex: foundation;api
+      action: keep
+    - source_labels: [__meta_kubernetes_namespace]
+      target_label: namespace
+    - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+      target_label: rollout_hash

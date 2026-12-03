@@ -78,12 +78,13 @@ def generate(args):
     if args.ui not in themes:
         raise ValueError(f"Unknown UI choice: {args.ui}. Supply its --plugin directory.")
     ui = themes[args.ui]
-    plan = dict(schemaVersion=1, project=target.name, ui=args.ui, auth=args.auth, plugins=names)
+    plan = dict(schemaVersion=1, project=target.name, ui=args.ui, auth=args.auth, ci=args.ci, plugins=names)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".foundation-") as staging:
         project = Path(staging) / "project"
         project.mkdir()
         common = ROOT / "templates" / "app"
         copy_layer(common, project)
+        copy_layer(ROOT / "templates" / "ci" / args.ci / "files", project)
         shutil.copyfile(ROOT / "LICENSE", project / "LICENSE")
         dependencies = {}
         for layer in (ui, ROOT / "templates" / "auth" / args.auth):
@@ -128,6 +129,8 @@ def main():
     parser.add_argument("destination", type=Path, help="New project directory")
     parser.add_argument("--ui", default="mantine", help="mantine, mui, or a supplied UI plugin name")
     parser.add_argument("--auth", choices=("auth0", "supabase", "workos"), default="auth0")
+    parser.add_argument("--ci", choices=("github", "gitlab"), default="github",
+                        help="Generate the selected delivery pipeline")
     parser.add_argument("--plugin", type=Path, action="append", default=[],
                         help="Local extension directory (repeatable)")
     parser.add_argument("--dry-run", action="store_true", help="Validate the full plan without publishing")

@@ -1,0 +1,94 @@
+name: Application delivery
+on:
+  push:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: api}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup update stable && rustup component add --toolchain stable rustfmt clippy
+      - run: cargo +stable fmt --check
+      - run: cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo +stable test --locked --all-features
+      - run: cargo +stable run --quiet --locked -- openapi > openapi.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: openapi, path: api/openapi.json}
+  web:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: web}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: {node-version: '24'}
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:stories && npm run build-storybook
+  delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m unittest discover -s deploy/tests
+  quality:
+    name: Application quality
+    if: always()
+    needs: [api, web, delivery]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$API" = success && test "$WEB" = success && test "$DELIVERY" = success
+        env:
+          API: ${{ needs.api.result }}
+          WEB: ${{ needs.web.result }}
+          DELIVERY: ${{ needs.delivery.result }}
+
+  package:
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_protected && github.ref_name == github.event.repository.default_branch && vars.PUBLISH_RELEASES == 'true'
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    outputs:
+      api: ${{ steps.publish.outputs.API_IMAGE }}
+      web: ${{ steps.publish.outputs.WEB_IMAGE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: publish
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.sha }}
+          PUBLIC_WEB_ENV: ${{ vars.PUBLIC_WEB_ENV }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"
+          bash deploy/package.sh
+          cat release.env >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: release, path: release.env}
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    needs: package
+    runs-on: ubuntu-latest
+    concurrency: {group: production-deployment, cancel-in-progress: false}
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Promote the current default branch revision
+        env:
+          API_IMAGE: ${{ needs.package.outputs.api }}
+          WEB_IMAGE: ${{ needs.package.outputs.web }}
+          RELEASE_SHA: ${{ github.sha }}
+          DEPLOY_NAMESPACE: ${{ vars.DEPLOY_NAMESPACE }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          test "$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | cut -f1)" = "$RELEASE_SHA"
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/foundation-kubeconfig"
+          printf '%s\n' "$KUBE_CONFIG" > "$KUBECONFIG"
+          python3 deploy/release.py --namespace "$DEPLOY_NAMESPACE"

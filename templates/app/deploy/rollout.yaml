@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata: {name: foundation}
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true
+  selector:
+    matchLabels: {app: foundation}
+  template:
+    metadata:
+      labels: {app: foundation}
+      annotations: {foundation.release: "__RELEASE_SHA__"}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: "__API_IMAGE__"
+          ports: [{name: api, containerPort: 3001}]
+          envFrom: [{secretRef: {name: foundation-api}}]
+          env:
+            - {name: BIND_ADDR, value: "0.0.0.0:3001"}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: foundation-api, key: DATABASE_URL}}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: api}
+        - name: web
+          image: "__WEB_IMAGE__"
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /, port: http}
+  strategy:
+    canary:
+      stableService: foundation-stable
+      canaryService: foundation-canary
+      trafficRouting:
+        istio:
+          virtualService: {name: foundation, routes: [application]}
+      steps:
+        - setWeight: 10
+        - pause: {duration: 2m30s}
+        - analysis: &gate
+            templates: [{templateName: foundation-api-slo}]
+            args:
+              - name: candidate
+                valueFrom: {podTemplateHashValue: Latest}
+              - {name: api-image, value: "__API_IMAGE__"}
+        - setWeight: 50
+        - pause: {duration: 2m30s}
+        - analysis: *gate
