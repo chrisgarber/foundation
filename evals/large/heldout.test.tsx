@@ -20,7 +20,10 @@ const frame = (name: string, value: string) => ({
 });
 
 const data = [frame('Harbor traffic', 'north'), frame('Inland traffic', 'south')];
-const semicolon = () => screen.getByRole('switch', { name: /use semicolon delimiter/i });
+// Grafana's switch has a second label containing an SVG. Its pinned jsdom
+// crashes while computing styles for that SVG during named role lookup.
+const labeledSwitch = (name: RegExp) => screen.getByLabelText(name, { selector: 'input[role="switch"]' });
+const semicolon = () => labeledSwitch(/use semicolon delimiter/i);
 
 async function open() {
   const ui = render(
@@ -68,7 +71,7 @@ test('existing locale CSV', async () => {
 
 test('existing Excel export', async () => {
   await open();
-  await userEvent.click(screen.getByRole('switch', { name: /download for excel/i }));
+  await userEvent.click(labeledSwitch(/download for excel/i));
   await download('|', true);
 });
 
@@ -82,7 +85,7 @@ test('named control and explicit separator', async () => {
 test('independent Excel and delimiter settings', async () => {
   await open();
   await userEvent.click(semicolon());
-  await userEvent.click(screen.getByRole('switch', { name: /download for excel/i }));
+  await userEvent.click(labeledSwitch(/download for excel/i));
   await download(';', true);
   await userEvent.click(semicolon());
   await download('|', true);

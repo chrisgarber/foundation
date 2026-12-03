@@ -36,7 +36,7 @@ index ec8c246d..907a39c9 100644
            </VerticalGroup>
          </div>
 diff --git a/public/app/features/inspector/InspectDataTab.test.tsx b/public/app/features/inspector/InspectDataTab.test.tsx
-index 3e7340d6..e98c1c3b 100644
+index 3e7340d6..fe6c8144 100644
 --- a/public/app/features/inspector/InspectDataTab.test.tsx
 +++ b/public/app/features/inspector/InspectDataTab.test.tsx
 @@ -1,5 +1,6 @@
@@ -65,8 +65,8 @@ index 3e7340d6..e98c1c3b 100644
 +      await userEvent.click(screen.getByRole('combobox', { name: /Select dataframe/i }));
 +      await userEvent.click(screen.getByText(/Second data frame/i));
 +
-+      const semicolon = screen.getByRole('switch', { name: 'Use semicolon delimiter' });
-+      const excel = screen.getByRole('switch', { name: /Download for Excel/i });
++      const semicolon = screen.getByLabelText(/Use semicolon delimiter/i, { selector: 'input[role="switch"]' });
++      const excel = screen.getByLabelText(/Download for Excel/i, { selector: 'input[role="switch"]' });
 +      const download = screen.getByRole('button', { name: 'Download CSV' });
 +      expect(semicolon).not.toBeChecked();
 +      expect(excel).not.toBeChecked();
