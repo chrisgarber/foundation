@@ -26,8 +26,8 @@ const account = (subject: string | null): Session => ({
 
 test("retains the first page and retries the same cursor when loading more fails", async () => {
   const first = Array.from({ length: 50 }, (_, i) => ({
-    id: i + 1,
-    name: `Project ${i + 1}`,
+    id: i + 2,
+    name: `Project ${i + 2}`,
   }));
   const fetcher = vi
     .fn()
@@ -35,23 +35,23 @@ test("retains the first page and retries the same cursor when loading more fails
     .mockResolvedValueOnce(
       Response.json({ code: "unavailable" }, { status: 503 }),
     )
-    .mockResolvedValueOnce(Response.json([{ id: 51, name: "Harbor" }]));
+    .mockResolvedValueOnce(Response.json([{ id: 52, name: "Harbor" }]));
   vi.stubGlobal("fetch", fetcher);
   const user = userEvent.setup();
   render(app());
   expect(screen.getByRole("status").textContent).toBe("Loading projects…");
   await user.click(await screen.findByRole("button", { name: "Load more" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.getByText("Project 1")).toBeTruthy();
+  expect(screen.getByText("Project 2")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("Harbor")).toBeTruthy();
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     "/api/v1/projects?after=0",
-    "/api/v1/projects?after=50",
-    "/api/v1/projects?after=50",
+    "/api/v1/projects?after=51",
+    "/api/v1/projects?after=51",
   ]);
   await user.type(screen.getByRole("searchbox"), "HARB");
-  expect(screen.queryByText("Project 1")).toBeNull();
+  expect(screen.queryByText("Project 2")).toBeNull();
   expect(screen.getByText("Harbor")).toBeTruthy();
 });
 
